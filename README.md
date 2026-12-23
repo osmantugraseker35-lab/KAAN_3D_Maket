@@ -73,7 +73,9 @@ Henüz basılıp denenmedi; geçmeler yalnızca dosya üzerinde kontrol edildi.
 
 ## Yapıştırma sırası
 
-1. **Pimleri hazırla:** 1,75 mm filamentten **14 adet × 8 mm** parça kes. Bunlar gövde parçalarını hizalayan pimler. Delikler 1,9 mm çapında ve her parçada 4 mm derinlikte.
+Kanat ve kuyrukların her biri yalnız kendi yuvasına, doğru yüzü üstte girer; yuvalardaki kaburga yerleri farklıdır. Tırnak girmiyorsa parça yanlış yerdedir, zorlama.
+
+1. **Pimleri hazırla:** 1,75 mm filamentten **14 adet × 7,5 mm** parça kes. Bunlar gövde parçalarını hizalayan pimler. Delikler 2,1 mm çapında ve her parçada 4 mm derinlikte; pim biraz kısa olduğu için yarılar tam kapanır.
 2. **Yatay kuyruklar (09/10):** Tırnak, kuyruk kirişinin altında, üst-arka gövdedeki (02) oluğa girer. Kuyruğu alt-arka gövdenin (04) kirişi üstüne yerleştir. Kanatta olduğu gibi tırnak iki yarı arasında sıkışır.
 3. **Kanatlar (05/06):** Kök tırnağı (2,0 mm kalınlık, altı parmaklı) gövde yanındaki yuvaya oturur. Yuva üst-arka gövdenin (02) alt yüzünde açık bir oluktur. Oluktaki ince kaburgalar parmakların arasına girer, tavan da bunlar sayesinde desteksiz basılır. Kanadı alt-arka gövdenin üstüne yerleştir, sonra üst yarıyı kapat. Tırnak iki yarının arasında sıkışır.
 4. **Gövdenin alt yarısı:** 03 ve 04'ü uç uca, 2 pimle birleştir (enine ek).
@@ -89,7 +91,7 @@ Henüz basılıp denenmedi; geçmeler yalnızca dosya üzerinde kontrol edildi.
 - Kaide dolu basılırsa 187 cm³ eder. Dolguyu %10-15 tutmak yeter, ağırlık zaten stand'ın devrilmemesine yarıyor.
 - Aynı eksen kontrolü her çalıştırmada yapılır: pim köşeleri yuva altıgeninin içinde kalıyor mu ve yan boşluk 0,05-0,4 mm arasında mı.
 
-Bütün geçmelerde 0,2 mm boşluk var (kanat ve yatay kuyruk tırnaklarında pay yalnız üstte, 0,4 mm). Sıkı gelirse yuvayı hafifçe zımparala.
+Tırnak yuvalarında her yanda 0,2 mm boşluk var (tırnak ucunda kanat ve yatay kuyrukta 0,3). Kanat ve yatay kuyrukta kalınlık payı yalnız üstte, 0,4 mm: tırnak yuvanın tabanına oturur. Stand pimi yuvada 0,15 mm boşluklu. Sıkı gelirse yuvayı hafifçe zımparala.
 
 ## Emin olunmayanlar
 

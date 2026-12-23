@@ -23,7 +23,7 @@ def V(x, y, z): return Vector((x * S, y * S, z * S))
 ZS = m(-0.10)                     # ust/alt govde bolme duzlemi = kanat ve yatay kuyruk alt yuzu
 X_UST, X_ALT = m(8.7), m(10.0)    # ust ve alt yarinin enine bolme yerleri (kaydirmali = saglam ek; 02 parcasi 175 mm)
 CL = 0.2                          # gecme boslugu (mm)
-PIN_R = 0.95                      # 1.75 mm filament parcasi icin pim deligi yaricapi
+PIN_R = 1.05                      # 1.75 mm filament parcasi icin pim deligi yaricapi (FDM delikleri kucultur)
 PITCH = math.radians(15)          # standda burun yukari aci
 ROLL = math.radians(20)           # standda yatis (sol kanat alcakta, seyirciye dogru)
 LEAN = math.radians(20)           # direk tabandan one (seyirci tarafina) egim
@@ -489,26 +489,31 @@ remove(wingL0, stabL0)
 
 # ---------------- tirnaklar (parcada) ve yuvalar (govdede) ----------------
 # yuvanin tavani destek istemesin diye icinde RIB kalinliginda kaburgalar kalir, tirnak bunlara denk gelen yariklarla
-# parmaklara ayrilir (yariklar govdeden sonra kanat/kuyruktan kesilir). Yuva tabani bolme duzlemi (tablada basamak
-# kalmasin; 0.01 yalniz boolean icin), oynama payinin tamami tavanda, o yuzden tirnak CL kadar alcak.
+# parmaklara ayrilir. kaburga yerleri (yuvanin on ucundan mm) sag, sol ve parcalar arasinda bilerek farkli: ters
+# cevrilmis, karsi tarafa ya da on-arka ters parca yuvaya girmez. yuvalar once kaburgasiz acilir, parcalar kesildikten
+# sonra kaburgalar govdeye geri eklenir. yuva tabani bolme duzlemi (tablada basamak kalmasin; 0.01 yalniz boolean
+# icin), oynama payinin tamami tavanda, o yuzden tirnak CL kadar alcak.
 RIB = 1.2
-def tab_and_slot(x0, x1, y0, y1, z0, z1, root, n):
+def tab_and_slot(x0, x1, y0, y1, z0, z1, root, sag, sol):
     tab = box("tirnak", x0, x1, y0, y1, z0, z1 - CL, M_GRI)
     slot = box("yuva", x0 - CL, x1 + CL, y0 - CL - 0.1, y1 + 0.3, z0 - 0.01, z1 + CL, M_GRI)
-    w = (x1 - x0 + 2 * CL - n * RIB) / (n + 1)
-    slits = []
-    for i in range(n):
-        a = x0 - CL + (i + 1) * w + i * RIB
-        slot = boolean(slot, box("kaburga", a, a + RIB, 0, y1 + 5, z0 - 1, z1 + 1, M_GRI), 'DIFFERENCE', simple=True)
-        slits.append(box("yarik", a - CL, a + RIB + CL, 0, root + 0.1, z0 - 1, z1 + CL, M_GRI))
-    return tab, slot, join("yariklar", slits)
+    yarik, kaburga = [], []
+    for yer in (sag, sol):
+        a = [x0 - CL + c - RIB / 2 for c in yer]
+        yarik.append(join("yariklar", [box("yarik", q - CL, q + RIB + CL, 0, root + 0.1, z0 - 1, z1 + CL, M_GRI) for q in a]))
+        kaburga.append([box("kaburga", q, q + RIB, y0 - CL - 0.2, y1 + 0.4, z0 - 0.1, z1 + CL + 0.1, M_GRI) for q in a])
+    return tab, slot, yarik, kaburga
 # tirnak on ucu 11.2 m: daha onde govde sirti ince, tirnak yuzeyden disari cikar
-wtab, wslot, wslit = tab_and_slot(m(11.2), m(14.2), m(1.45), m(Y_KOK) + 0.6, ZS, ZS + 2.2, m(Y_KOK), 5)
+wtab, wslot, wslit, wkab = tab_and_slot(m(11.2), m(14.2), m(1.45), m(Y_KOK) + 0.6, ZS, ZS + 2.2, m(Y_KOK),
+                                        (7.5, 14.0, 23.5, 28.5, 35.5), (7.5, 14.0, 18.5, 23.5, 33.0))
 # tirnak ucu 19.8 m: daha geride yuva ile kirisin ic yuzu arasinda cidar kalmaz
-stab_tab, stab_slot, stab_slit = tab_and_slot(m(17.6), m(19.8), m(1.6), m(2.0) + 0.6, ZS, ZS + 1.6, m(2.0), 2)
-# dikey kuyruk tirnagi: yerel kutu, dis yuze yaslanik
-ftab = box("tirnak", m(16.1), m(18.4), m(-0.26), m(0.35), 0.0, 1.6, M_GRI); ftab.data.transform(MT)
-fslot = box("yuva", m(16.1) - CL, m(18.4) + CL, m(-0.26) - CL, m(0.35) + 0.3, -CL, 1.6 + CL, M_GRI); fslot.data.transform(MT)
+stab_tab, stab_slot, stab_slit, stab_kab = tab_and_slot(m(17.6), m(19.8), m(1.6), m(2.0) + 0.6, ZS, ZS + 1.6, m(2.0),
+                                                        (8.5, 17.5, 26.5), (8.5, 17.5, 22.5))
+# dikey kuyruk tirnagi: yerel kutu, dis yuze yaslanik. kalinlik yonunde iki yanda 0.2; yuva ile govde yuzeyi
+# arasinda en az 0.6 mm cidar kalsin diye tirnak 17.25 m'de biter
+ftab = box("tirnak", m(16.1), m(17.25), m(-0.26), m(0.35), 0.0, 1.4, M_GRI); ftab.data.transform(MT)
+fslot = box("yuva", m(16.1) - CL, m(17.25) + CL, m(-0.26) - CL, m(0.35) + 0.3, -CL, 1.4 + CL, M_GRI); fslot.data.transform(MT)
+KEY_SAG, KEY_SOL = (m(16.1) + c - RIB / 2 for c in (4.0, 6.2))
 
 # =====================================================================
 # 3) GOVDE BIRLESIMI
@@ -651,6 +656,25 @@ if "--debug" in sys.argv:
                 if not e.is_manifold: print("   KENAR", [tuple(round(c_ / S, 3) for c_ in v.co) for v in e.verts], len(e.link_faces))
             bm.free()
         remove(t)
+# kaburgali yuvalarla ikinci kesici takimi: parcalar kaburgasiz govdeden, govde parcalari kaburgalidan cikar
+def kaburgali(slot, kab, name):
+    o = copy_obj(slot, name)
+    for k in kab: o = boolean(o, k, 'DIFFERENCE', simple=True)
+    return o
+fkab = [box("kaburga", a, a + RIB, m(-0.26) - CL - 0.1, m(0.35) + 0.35, -CL - 0.1, 1.4 + CL + 0.1, M_GRI) for a in (KEY_SAG, KEY_SOL)]
+for k in fkab: k.data.transform(MT)
+duz, fkab[1] = fkab[1], mirror_y(fkab[1], "kaburga_sol"); remove(duz)
+kesici2 = [copy_obj(c, "iki") for c in cutters[:-6]]
+for slot, kab_sag, kab_sol in ((wslot, wkab[0], wkab[1]), (stab_slot, stab_kab[0], stab_kab[1])):
+    ayna = mirror_y(slot, "y")
+    sol = []
+    for k in kab_sol:
+        sol.append(mirror_y(k, "k_sol")); remove(k)
+    kesici2 += [kaburgali(slot, kab_sag, "y_sag"), kaburgali(ayna, sol, "y_sol")]; remove(ayna)
+ayna = mirror_y(fslot, "y")
+kesici2 += [kaburgali(fslot, fkab[:1], "y_sag"), kaburgali(ayna, fkab[1:], "y_sol")]; remove(ayna)
+govde_ham = copy_obj(body, "govde_ham"); govde_ham2 = copy_obj(body, "govde_ham2")
+agiz_kanat, agiz_yatay, agiz_dikey = (copy_obj(o, "agiz") for o in (wslot, stab_slot, fslot))
 body = boolean(body, join("kesiciler", cutters), 'DIFFERENCE'); body.name = "govde"
 print("GOVDE_KESIM_OK", len(body.data.vertices), "acik", nonmanifold(body))
 for c in nozzle_core(1) + nozzle_core(-1): body = boolean(body, c, 'UNION', simple=True)
@@ -665,7 +689,14 @@ for sg in (1, -1):    # hava aligi cep derinligi: agizdan arka duvara (mm)
 if "--debug" in sys.argv: sys.exit(0)
 
 # ---------------- parcalar: (bolge + tirnak) - govde ----------------
-def finish(reg, tab, name):
+def finish(reg, tab, yuva, disari, name):
+    # kok yuzu govde yuzeyinde biter; yuva kutusunda yalniz tirnak kalir, yoksa agiz bosluksuz dolar
+    # kesici 0.02 tasirilir: govde yuzeyi ve yuva duvariyla cakisik yuz kalirsa sonraki boolean acik kenar birakiyor
+    bm = bmesh.new(); bm.from_mesh(yuva.data); bm.normal_update()
+    for v in bm.verts: v.co += v.normal * 0.035
+    bm.to_mesh(yuva.data); bm.free()
+    ust = copy_obj(govde_ham, "h", Matrix.Translation(Vector(disari) * 0.02))
+    reg = boolean(reg, boolean(yuva, ust, 'INTERSECT'), 'DIFFERENCE')
     o = boolean(reg, tab, 'UNION', simple=True)
     o = boolean(o, copy_obj(body, "b"), 'DIFFERENCE'); o.name = name
     if nonmanifold(o):
@@ -673,11 +704,9 @@ def finish(reg, tab, name):
         for e in [e for e in bm.edges if not e.is_manifold][:10]: print("   FKENAR", [tuple(round(c_ / S, 3) for c_ in v.co) for v in e.verts], len(e.link_faces))
         bm.free()
     return o
-wing_r = finish(wing_reg, wtab, "kanat_sag")
-stab_r = finish(stab_reg, stab_tab, "yatay_sag")
-wing_r = boolean(wing_r, wslit, 'DIFFERENCE'); wing_r.name = "kanat_sag"
-stab_r = boolean(stab_r, stab_slit, 'DIFFERENCE'); stab_r.name = "yatay_sag"
-fin_r = finish(fin_reg, ftab, "dikey_sag")
+wing_r = finish(wing_reg, wtab, agiz_kanat, (0, 1, 0), "kanat_sag")
+stab_r = finish(stab_reg, stab_tab, agiz_yatay, (0, 1, 0), "yatay_sag")
+fin_r = finish(fin_reg, ftab, agiz_dikey, MT.to_3x3() @ Vector((0, 1, 0)), "dikey_sag")
 # yatay kuyruk ust yuzu: pivot ekseni ve kok boslugu (stabilize mentese cizgisi)
 bs = bvh_of(stab_r); sl = []
 def spiv(y): return s_le(y) + 0.45 * (s_te(y) - s_le(y))
@@ -710,8 +739,28 @@ def flat_line(p0, p1, d=GD):
 def hinge(v): return (m(v_le(v) + 0.70 * (v_te(v) - v_le(v))), m(v))
 fc = [flat_line(hinge(0.55), hinge(FIN_H - 0.55)), flat_line(hinge(FIN_H - 0.55), (m(v_te(FIN_H - 0.55)) - m(0.35), m(FIN_H - 0.55)), 0.3),
       flat_line(hinge(0.55), (m(v_te(0.55)) - m(0.35), m(0.55)), 0.3)]
-fin_r = boolean(fin_r, join("fc", fc), 'DIFFERENCE'); fin_r.name = "dikey_sag"
-wing_l = mirror_y(wing_r, "kanat_sol"); stab_l = mirror_y(stab_r, "yatay_sol"); fin_l = mirror_y(fin_r, "dikey_sol")
+fin_r = boolean(fin_r, join("fc", fc), 'DIFFERENCE')
+def anahtarla(o, a, name):
+    """tirnakta, govde yuzeyini CL payla izleyen kaburga yarigi."""
+    k = box("yarik", a - CL, a + RIB + CL, m(-0.26) - 2, m(0.35) + 2, -1.0, 2.6, M_GRI); k.data.transform(MT)
+    ust = copy_obj(govde_ham, "ust", Matrix.Translation(MT.to_3x3() @ Vector((0, CL, 0))))
+    o = boolean(o, boolean(k, ust, 'INTERSECT'), 'DIFFERENCE'); o.name = name
+    bm = bmesh.new(); bm.from_mesh(o.data)      # firar kenari kokunde kalan kil gibi ucgen
+    bmesh.ops.dissolve_degenerate(bm, dist=0.005, edges=bm.edges[:]); bm.to_mesh(o.data); bm.free()
+    if nonmanifold(o): FAIL.append(f"{name}: acik kenar")
+    return o
+fin_l_yerel = anahtarla(copy_obj(fin_r, "dikey_sol_yerel"), KEY_SOL, "dikey_sol_yerel")   # sag tarafta duran sol parca
+fin_r = anahtarla(fin_r, KEY_SAG, "dikey_sag")
+remove(govde_ham, body)
+body = boolean(govde_ham2, join("kesiciler2", kesici2), 'DIFFERENCE')
+for c in nozzle_core(1) + nozzle_core(-1): body = boolean(body, c, 'UNION', simple=True)
+body.name = "govde"
+wing_l_yerel = boolean(copy_obj(wing_r, "kanat_sol_yerel"), wslit[1], 'DIFFERENCE')
+wing_r = boolean(wing_r, wslit[0], 'DIFFERENCE'); wing_r.name = "kanat_sag"
+stab_l_yerel = boolean(copy_obj(stab_r, "yatay_sol_yerel"), stab_slit[1], 'DIFFERENCE')
+stab_r = boolean(stab_r, stab_slit[0], 'DIFFERENCE'); stab_r.name = "yatay_sag"
+wing_l = mirror_y(wing_l_yerel, "kanat_sol"); stab_l = mirror_y(stab_l_yerel, "yatay_sol"); fin_l = mirror_y(fin_l_yerel, "dikey_sol")
+remove(wing_l_yerel, stab_l_yerel)
 
 # ---------------- govdeyi 4 parcaya bol ----------------
 BIG = 400
@@ -1011,10 +1060,11 @@ for fname, o in PARTS:
     nm = o.name; dec = decals.get(nm, [])
     if nm.startswith("govde_alt"): export_part(fname, o, dec, FLIP)
     elif nm == "dikey_sag": export_part(fname, o, dec, MT_INV)
-    elif nm == "dikey_sol":  # sol = sag parcanin aynasi (yerel duzlemde)
-        export_part(fname, fin_r, decals["dikey_sag"], MT_INV, mirror_local=True)
+    elif nm == "dikey_sol":  # sol, sag tarafta kurulan halinin aynasi (yerel duzlemde)
+        export_part(fname, fin_l_yerel, decals["dikey_sag"], MT_INV, mirror_local=True)
     else: export_part(fname, o, dec)
 export_part("11_stand", stand)
+remove(fin_l_yerel)      # yalniz STL icin gerekliydi, sahnede kalmasin
 
 # =====================================================================
 # 8) SAHNE: montajli ucak standda, render, Blender gorunumu
