@@ -848,9 +848,10 @@ decals["dikey_sag"] = [fl_r, fl_w]
 decals["dikey_sol"] = [mirror_y(fl_r, "bayrak_kirmizi_sol"), mirror_y(fl_w, "bayrak_beyaz_sol")]
 bu = bvh_of(uf); kd = []
 for s_ in (1, -1):   # KAAN yazisi: kanopinin hemen arkasinda, ust yan egimli yuzde (harf yuksekligi 4.5 mm)
+    # iki yazi da ustten ayni yonde okunur (sag yandan bakinca bas asagi)
     nrm = Vector((0, 0.57 * s_, 0.82))
     org = V(7.2, s_ * 1.32, 0.46) + nrm * m(1.0)
-    kd.append(place_decal("kaan_yazi_" + ("sag" if s_ > 0 else "sol"), text_bm("KAAN", 4.5), org, (-s_, 0, 0), (0, -0.82 * s_, 0.57), -nrm, bu, 0.08, M_YAZI))
+    kd.append(place_decal("kaan_yazi_" + ("sag" if s_ > 0 else "sol"), text_bm("KAAN", 4.5), org, (1, 0, 0), (0, 0.82, -0.57 * s_), -nrm, bu, 0.08, M_YAZI))
 decals["govde_ust_on"] = kd
 print("DECAL_ISKA", DECAL_ISKA)
 if DECAL_ISKA: FAIL.append(f"decal isini {DECAL_ISKA} noktada yuzeyi iskaladi")
