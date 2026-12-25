@@ -19,7 +19,7 @@ Script her çalıştığında `renksiz_STL/`, `renkli_OBJ/` ve `renkli_GLB/` kla
 | Yükseklik (teker yok) | 5 m (takım dahil) | 50,7 mm |
 
 - Ölçüler TUSAŞ broşüründen alındı (20,3 × 13,4 × 5 m, kanat alanı 71,6 m²).
-- Gövde biçimi P1'e göre kuruldu, boya P0'ın boyası. Şekil fotoğraflardan oranlanarak çıkarıldı; sayıların çoğu tahmindir.
+- Gövde biçimi P1'e göre kuruldu, uçak tek renk açık gri (gerçek P0 boyası uygulanmadı). Şekil fotoğraflardan oranlanarak çıkarıldı; sayıların çoğu tahmindir.
 
 | Ayrıntı | Nereden |
 |---|---|
@@ -27,7 +27,7 @@ Script her çalıştığında `renksiz_STL/`, `renkli_OBJ/` ve `renkli_GLB/` kla
 | Üstten köşeli hava alığı omuzları | P0 ve P1 (hangarda üstten kare) |
 | İki kenarı da geriye yatık dikey kuyruk (hücum 37°, firar 16°, uç veteri kökün %58'i, 26° dışa yatık) | P0 ve P1 yan kareleri |
 | Burun altındaki Toygun EO kapağı, kanopi önündeki Karat IRST, büyük alıklar | P1 |
-| Boya: koyu ön gövde, açık arka gövde ve yüzeyler, uçuş yönünde uzanan dikdörtgenli geçiş, testere dişli açık radom | P0 |
+| Boya: gövde, radom ve yüzeyler tek renk açık gri; P0 boyası uygulanmadı | Tercih |
 | Kanopi arkasında üst yanda KAAN yazısı (düz kalın yazı, logo kopyalanmadı), dikey kuyrukta bayrak | P0 |
 
 - Kanat üstünde milliyet işareti yok; bakılan üstten karelerde de yok. Kuyruktaki şirket logosu konmadı.
@@ -97,8 +97,7 @@ Tırnak yuvalarında her yanda 0,2 mm boşluk var (tırnak ucunda kanat ve yatay
 
 - Dikey kuyruk açıları ve veterleri, kanopinin boyu ve genişliği, alık omuzlarının yeri eğik açıdan çekilmiş fotoğraflardan hesaplandı; birkaç derece ve 0,3-0,5 m (maketde 4-7 mm) sapabilir.
 - Resmi boy 20,3 m. Makette yatay kuyruk ve kiriş uçları lülenin arkasına taştığı için uçtan uca 21,3 m eder.
-- Boyadaki dikdörtgenlerin tek tek yeri fotoğraftakiyle aynı değil, yalnız düzen benzer.
-- Alt yüz boyası ve panel yerleri tahmin.
+- Panel yerleri tahmin.
 
 ## Fotoğraf kaynakları
 

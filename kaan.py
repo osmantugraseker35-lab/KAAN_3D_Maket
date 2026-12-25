@@ -3,7 +3,7 @@
 # 1 Blender birimi = 1 mm. Olculer gercek ucaktan (metre) S = 1000/72 ile cevrilir.
 # Kaynak oranlar: TUSAS brosuru (boy 20.3 m, aciklik 13.4 m, yukseklik 5 m, kanat alani 71.6 m2),
 # P0 on cephe fotografi (kuyruk ~21-22 derece disa yatik, hava aliklari, 5 m on govde genisligi).
-import bpy, bmesh, math, sys, os, random
+import bpy, bmesh, math, sys, os
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
@@ -46,8 +46,7 @@ def mat(name, rgb, metal=0.0, rough=0.5):
     if b:
         b.inputs["Base Color"].default_value = (*rgb, 1); b.inputs["Metallic"].default_value = metal; b.inputs["Roughness"].default_value = rough
     return mt
-M_GRI = mat("Govde_acik_gri", (0.44, 0.47, 0.50), 0.1, 0.55)  # P0 boyasi: arka govde ve yuzeyler
-M_KOYU = mat("Govde_koyu_gri", (0.17, 0.19, 0.215), 0.1, 0.55)  # P0 on govde
+M_GRI = mat("Govde_acik_gri", (0.44, 0.47, 0.50), 0.1, 0.55)  # tek govde rengi
 M_PANEL = mat("Panel_cizgisi", (0.07, 0.075, 0.085), 0.1, 0.6)
 M_KANOPI = mat("Kanopi_koyu_mavi_gri", (0.025, 0.036, 0.051), 0.4, 0.12)   # #2c3540
 M_SENSOR = mat("Sensor_cami", (0.025, 0.03, 0.035), 0.3, 0.12)
@@ -975,52 +974,11 @@ for n, o in PARTS:
 dims = amax - amin
 print(f"MAKET_OLCULERI_MM boy={dims.x:.1f} aciklik={dims.y:.1f} yukseklik(teker yok)={dims.z:.1f}  (gercek/72: 281.9 x 186.1)")
 
-# ---------------- boya (yalniz renkli dosyalar): P0 duzeni ----------------
-def gecis_dizileri():
-    """her y seridi icin koyu kalan x araliklari (m): on govde tam, arkasinda ucus yonunde uzanan dikdortgenler."""
-    rnd = random.Random(7); d = {}
-    for j in range(-20, 20):
-        son = rnd.uniform(8.6, 10.4); ar = [(0.0, son)]
-        while son < 12.6:
-            bas = son + rnd.uniform(0.15, 0.55); son = bas + rnd.uniform(0.25, 0.8)
-            ar.append((bas, son))
-        d[j] = ar
-    return d
-SERIT = 0.12                      # m
-DIZI = gecis_dizileri()
-def radom_siniri(y, z):
-    t = (math.atan2(z + 0.07, y) * 8 / math.pi) % 1.0
-    return 2.20 + 0.45 * abs(2 * t - 1)
-def boya(o, M=None):
-    """o'nun govde rengi yuzlerini P0 duzeninde ikiye ayirir; M: o'nun ucak eksenine gore konumu."""
-    bm = bmesh.new(); bm.from_mesh(o.data)
-    if M is not None: bm.transform(M.inverted())
-    def kes(eksen, deger, alt, ust, i):
-        fs = [f for f in bm.faces if min(v.co[i] for v in f.verts) < m(ust) and max(v.co[i] for v in f.verts) > m(alt)]
-        if not fs: return
-        geom = fs + list({e for f in fs for e in f.edges}) + list({v for f in fs for v in f.verts})
-        nrm = Vector((0, 0, 0)); nrm[eksen] = 1
-        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=nrm * m(deger), plane_no=nrm, dist=1e-4)
-    for k in range(48): kes(0, 2.20 + 0.01 * k, 2.15, 2.7, 0)
-    for e_ in (1, 2):
-        for k in range(-30, 31): kes(e_, k * 0.03, 2.15, 2.7, 0)
-    for k in range(-20, 21): kes(1, k * SERIT, 8.4, 13.6, 0)
-    for k in range(52): kes(0, 8.5 + 0.1 * k, 8.4, 13.6, 0)
-    koyu = len(o.data.materials); o.data.materials.append(M_KOYU)
-    gri = [i for i, mt in enumerate(o.data.materials) if mt == M_GRI]
-    for f in bm.faces:
-        if f.material_index not in gri: continue
-        c = f.calc_center_median() / S
-        dizi = DIZI[max(-20, min(19, math.floor(c.y / SERIT)))]
-        if c.x > radom_siniri(c.y, c.z) and any(a <= c.x < b for a, b in dizi): f.material_index = koyu
-    if M is not None: bm.transform(M)
-    bm.to_mesh(o.data); bm.free()
-
 # =====================================================================
 # 7) DISA AKTARMA (baski yonunde, duz yuz tablada)
 # =====================================================================
 FLIP = Matrix.Rotation(math.pi, 4, 'X')
-def export_part(fname, o, extra=(), M=None, mirror_local=False, boyali=True):
+def export_part(fname, o, extra=(), M=None, mirror_local=False):
     t = copy_obj(o, "exp", M)
     ex = [copy_obj(e, e.name, M) for e in extra]
     if mirror_local:
@@ -1028,7 +986,6 @@ def export_part(fname, o, extra=(), M=None, mirror_local=False, boyali=True):
             q.data.transform(Matrix.Scale(-1, 4, (0, 1, 0)))
             bm = bmesh.new(); bm.from_mesh(q.data); bmesh.ops.reverse_faces(bm, faces=bm.faces); bm.to_mesh(q.data); bm.free()
     a0, a1 = bbox(t); c = Vector(((a0.x + a1.x) / 2, (a0.y + a1.y) / 2, a0.z))
-    boyali = Matrix.Translation(-c) @ (M if M is not None else Matrix.Identity(4)) if boyali and fname.startswith("0") and "govde" in fname else None
     for q in [t] + ex: q.data.transform(Matrix.Translation(-c))
     bm = bmesh.new(); bm.from_mesh(t.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
@@ -1049,7 +1006,6 @@ def export_part(fname, o, extra=(), M=None, mirror_local=False, boyali=True):
     for q in bpy.context.view_layer.objects: q.select_set(False)
     t.select_set(True); bpy.context.view_layer.objects.active = t
     bpy.ops.wm.stl_export(filepath=os.path.join(STL_DIR, fname + ".stl"), export_selected_objects=True)
-    if boyali: boya(t, boyali)
     for q in ex: q.select_set(True)
     bpy.ops.wm.obj_export(filepath=os.path.join(RENK_DIR, fname + ".obj"), export_selected_objects=True, export_materials=True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(GLB_DIR, fname + ".glb"), export_format='GLB', use_selection=True)
@@ -1070,8 +1026,6 @@ remove(fin_l_yerel)      # yalniz STL icin gerekliydi, sahnede kalmasin
 # =====================================================================
 # 8) SAHNE: montajli ucak standda, render, Blender gorunumu
 # =====================================================================
-for n, o in PARTS:
-    if "govde" in n: boya(o)
 assy = bpy.data.objects.new("KAAN", None); link(assy)
 for n, o in PARTS: o.parent = assy
 for lst in decals.values():
