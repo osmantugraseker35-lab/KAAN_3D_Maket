@@ -51,7 +51,8 @@ M_GRI = mat("Govde_acik_gri", (0.48, 0.56, 0.64), 0.1, 0.55)       # arka govde 
 M_ON = mat("Govde_orta_gri", (0.28, 0.335, 0.39), 0.1, 0.55)       # on govde ve gecis cizgileri
 M_ALT_KOYU = mat("Alik_yani_koyu_gri", (0.12, 0.145, 0.175), 0.1, 0.55)
 M_RADOM = mat("Radom_acik", (0.66, 0.71, 0.76), 0.1, 0.5)
-M_DIKEY = mat("Dikey_kuyruk_gri", (0.30, 0.37, 0.44), 0.1, 0.55)
+M_DIKEY = mat("Dikey_kuyruk_gri", (0.17, 0.215, 0.27), 0.1, 0.55)
+M_ACIK = mat("Kirli_beyaz", (0.73, 0.70, 0.63), 0.0, 0.6)            # kanopi arkasindaki zemin
 M_KREM = mat("Krem_yuzey", (0.93, 0.83, 0.67), 0.0, 0.6)           # boyasiz gorunen hareketli yuzeyler
 M_YESIL = mat("Yesil_astar", (0.10, 0.21, 0.165), 0.0, 0.6)        # yatay kuyruk kokundeki serit
 M_ISARET = mat("Isaret_yesili", (0.01, 0.42, 0.13), 0.0, 0.5)
@@ -802,6 +803,20 @@ def text_bm(txt, height):
     for v in bm.verts: v.co = Vector(((v.co.x - cx) * s, (v.co.y - cy) * s, 0))
     return bm
 
+def kaan_bm(h):
+    """KAAN yazisi: duz geometrik harfler, A'lar yatay cizgisiz."""
+    t = 0.27 * h; K, A, N = 0.78 * h, 0.94 * h, 0.82 * h; ara = 0.11 * h
+    k = [[(0, 0), (t, 0), (t, h), (0, h)],
+         [(t, 0.36 * h), (t, 0.64 * h), (K - 1.25 * t, h), (K, h)],
+         [(t, 0.64 * h), (K, 0), (K - 1.25 * t, 0), (t, 0.36 * h)]]
+    a = [[(0, 0), (1.12 * t, 0), (A / 2, h - 1.55 * t), (A - 1.12 * t, 0), (A, 0), (A / 2 + 0.55 * t, h), (A / 2 - 0.55 * t, h)]]
+    n = [[(0, 0), (t, 0), (t, h), (0, h)], [(N - t, 0), (N, 0), (N, h), (N - t, h)],
+         [(t, h), (t, h - 1.45 * t), (N - t, 0), (N - t, 1.45 * t)]]
+    polys, x = [], 0.0
+    for harf, en in ((k, K), (a, A), (a, A), (n, N)):
+        polys += [[(x + u, v) for u, v in p] for p in harf]; x += en + ara
+    return poly_bm([[(u - (x - ara) / 2, v - h / 2) for u, v in p] for p in polys])
+
 def poly_bm(polys):
     """Icbukey cokgenleri dogru ucgenler (hilal/yildiz icin tessellate_polygon)."""
     from mathutils.geometry import tessellate_polygon
@@ -864,10 +879,11 @@ decals["dikey_sol"] += [mirror_y(ye, "isaret_yesil_sol"), mirror_y(be, "isaret_b
 bu = bvh_of(uf); kd = []
 for s_ in (1, -1):   # KAAN yazisi: kanopinin hemen arkasinda, ust yan egimli yuzde (harf yuksekligi 7 mm)
     nrm = Vector((0, 0.57 * s_, 0.82))
-    org = V(7.3, s_ * 1.34, 0.45) + nrm * m(1.0)
-    yazi = text_bm("KAAN", 7.0)
-    bmesh.ops.subdivide_edges(yazi, edges=yazi.edges[:], cuts=4, use_grid_fill=True)   # buyuk harf yuzeye otursun
-    kd.append(place_decal("kaan_yazi_" + ("sag" if s_ > 0 else "sol"), yazi, org, (-s_, 0, 0), (0, -0.82 * s_, 0.57), -nrm, bu, 0.16, M_YAZI))
+    org = V(7.44, s_ * 0.90, 0.8) + nrm * m(1.0)
+    c8, s8 = math.cos(math.radians(8)), math.sin(math.radians(8))   # satir one dogru orta eksene yaklasir
+    yazi = kaan_bm(8.5)
+    bmesh.ops.subdivide_edges(yazi, edges=yazi.edges[:], cuts=4, use_grid_fill=True)
+    kd.append(place_decal("kaan_yazi_" + ("sag" if s_ > 0 else "sol"), yazi, org, (-s_ * c8, -s8, 0), (0.115, -0.82 * s_, 0.57), -nrm, bu, 0.16, M_YAZI))
 decals["govde_ust_on"] = kd
 print("DECAL_ISKA", DECAL_ISKA)
 if DECAL_ISKA: FAIL.append(f"decal isini {DECAL_ISKA} noktada yuzeyi iskaladi")
@@ -995,18 +1011,29 @@ print(f"MAKET_OLCULERI_MM boy={dims.x:.1f} aciklik={dims.y:.1f} yukseklik(teker 
 # ---------------- boya (yalniz renkli dosyalar): P0 duzeni ----------------
 SERIT = 0.07                      # m, gecis cizgilerinin eni (maketde 1 mm); cizgiler bir atlayarak
 def gecis_dizileri():
-    """her y seridi icin orta gri kalan x araliklari (m): on govde tam, arkasinda seyrelen ince cizgiler."""
+    """y seridi basina: orta gri zeminin bittigi x ve acik ince cizgilerin x araliklari (m)."""
     rnd = random.Random(7); d = {}
     for j in range(-32, 32):
-        son = rnd.uniform(7.9, 9.4); ar = [(0.0, son)]
-        while j % 2 == 0 and son < 12.8:
-            t = max(0.0, son - 8.0) / 5.0
-            bas = son + rnd.uniform(0.12, 0.3) + 0.35 * t
-            son = bas + rnd.uniform(0.45, 1.3) * (1.0 - 0.55 * min(t, 1.0))
-            ar.append((bas, son))
-        d[j] = ar
+        zemin = rnd.uniform(10.6, 12.6); ar = []
+        x = rnd.uniform(8.6, 9.6)
+        while j % 2 == 0 and abs(j) > 4 and x < 13.4:
+            boy = rnd.uniform(0.7, 1.7) * (1.0 - 0.4 * max(0.0, x - 11.0) / 2.4)
+            ar.append((x, x + boy)); x += boy + rnd.uniform(0.1, 0.28) + 0.3 * max(0.0, x - 11.5)
+        d[j] = (zemin, ar)
     return d
 DIZI = gecis_dizileri()
+# kanat koku ustundeki kucuk krem dikdortgenler (merkez x, |y|)
+KAPAK = ((12.08, 1.55), (12.68, 1.50), (13.83, 1.62), (12.10, 2.24), (12.72, 2.25), (13.42, 2.30), (13.90, 2.24))
+def kapak_mi(c):
+    return any(abs(c.x - x) < 0.18 and abs(abs(c.y) - y) < 0.07 for x, y in KAPAK)
+def yama_mi(c):
+    """kanopi arkasindaki kirli beyaz zemin: one dogru ucu sivri."""
+    y = abs(c.y)
+    return y < 0.84 and 7.15 + 1.35 * y < c.x < 9.65 - 0.3 * y
+def burun_yani(c, n):
+    """radomun arkasinda, burnun alt yanindaki koyu yamuk."""
+    ust = 0.06 + 0.14 * (c.x - 2.2)
+    return radom_siniri(c.y, c.z) < c.x < 3.35 and c.z < ust and abs(c.y) > 0.16
 def radom_siniri(y, z):
     t = (math.atan2(z + 0.07, y) * 8 / math.pi) % 1.0
     return 2.20 + 0.45 * abs(2 * t - 1)
@@ -1043,30 +1070,55 @@ def boya(o, ad, P=None):
             mt = secim(f.calc_center_median() / S, f.normal)
             if mt: f.material_index = yuva(mt)
 
+    def burun_kes():
+        on = arasi(0, 2.1, 3.5)
+        egik(Vector((m(2.2), 0, m(0.06))), (-0.14, 0, 1), lambda c: 2.0 < c.x / S < 3.6)
+        dilim(0, m(3.35), on)
+        for y_ in (-0.16, 0.16): dilim(1, m(y_), on)
+    def kapak_kes():
+        for x, y in KAPAK:
+            for sy in (1, -1):
+                for i, d_, w in ((0, x, 0.18), (1, sy * y, 0.07)):
+                    for e_ in (-w, w):
+                        yakin = lambda f, a=arasi(0, x - 0.18, x + 0.18), b=arasi(1, sy * y - 0.07, sy * y + 0.07): a(f) and b(f)
+                        dilim(i, m(d_ + e_), yakin)
     if govde and "ust" in ad:
+        burun_kes(); kapak_kes()
+        for y_ in (-0.84, 0.84): dilim(1, m(y_), arasi(0, 7.1, 9.7))
+        for sy in (1, -1):
+            egik(Vector((m(7.15), 0, 0)), (1, -1.35 * sy, 0), lambda c, sy=sy: 7.0 < c.x / S < 8.7 and -0.05 < sy * c.y / S < 0.95)
+            egik(Vector((m(9.65), 0, 0)), (1, 0.3 * sy, 0), lambda c, sy=sy: 9.2 < c.x / S < 9.9 and -0.05 < sy * c.y / S < 0.95)
         for k in range(48): dilim(0, m(2.20 + 0.01 * k), arasi(0, 2.15, 2.7))
         for e_ in (1, 2):
             for k in range(-30, 31): dilim(e_, m(k * 0.03), arasi(e_, 2.15, 2.7))
         for k in range(-32, 33): dilim(1, m(k * SERIT), arasi(0, 7.6, 14.0))
         for k in range(66): dilim(0, m(7.8 + 0.08 * k), arasi(0, 7.6, 14.0))
         def ust_boya(c, n):
+            if burun_yani(c, n): return M_ALT_KOYU
             if c.x <= radom_siniri(c.y, c.z): return M_RADOM
-            dizi = DIZI[max(-32, min(31, math.floor(c.y / SERIT)))]
-            if any(a <= c.x < b for a, b in dizi): return M_ON
+            if yama_mi(c): return M_ACIK
+            if kapak_mi(c): return M_KREM
+            zemin, ar = DIZI[max(-32, min(31, math.floor(c.y / SERIT)))]
+            iz = any(a <= c.x < b for a, b in ar)
+            if c.x < zemin: return None if iz else M_ON
+            if iz: return M_RADOM
         uygula(ust_boya)
-    elif govde:                                    # alt yari: radom ve hava aligi dis yanlari
+    elif govde:                                    # alt yari: radom, burun yani ve hava aligi dis yanlari
+        burun_kes()
         for k in range(48): dilim(0, m(2.20 + 0.01 * k), arasi(0, 2.15, 2.7))
-        for x_ in (6.3, 9.2): dilim(0, m(x_), lambda f: True)
-        for y_ in (-0.8, 0.8): dilim(1, m(y_), arasi(0, 6.3, 9.2))
+        for x_ in (6.3, 9.6): dilim(0, m(x_), lambda f: True)
+        for y_ in (-0.8, 0.8): dilim(1, m(y_), arasi(0, 6.3, 9.6))
         def alt_boya(c, n):
+            if burun_yani(c, n): return M_ALT_KOYU
             if c.x <= radom_siniri(c.y, c.z): return M_RADOM
-            if 6.3 < c.x < 9.2 and abs(c.y) > 0.8 and abs(n.z) < 0.8: return M_ALT_KOYU
+            if 6.3 < c.x < 9.6 and abs(c.y) > 0.8 and abs(n.z) < 0.8: return M_ALT_KOYU
         uygula(alt_boya)
         alik = [i for i, mt in enumerate(o.data.materials) if mt == M_ALIK]
         for f in bm.faces:                         # disa bakan ic duvar kahverengimsi yama gibi duruyordu
             c = f.calc_center_median() / S
             if f.material_index in alik and 5.9 < c.x < 6.6 and f.normal.y * c.y > 0.9 * abs(c.y): f.material_index = yuva(M_ALT_KOYU)
     elif ad.startswith("kanat"):                   # firar kenarindaki hareketli yuzeyler: mentese cizgisinin gerisi
+        kapak_kes()
         for sy in (1, -1):
             for y in (2.3, 4.3, 6.1): dilim(1, m(sy * y), lambda f: True)
             for y0, y1, off in ((2.3, 4.3, 0.85), (4.3, 6.1, 0.7)):
@@ -1075,10 +1127,12 @@ def boya(o, ad, P=None):
         def kanat_boya(c, n):
             y = abs(c.y)
             if 2.3 < y < 6.1 and c.x > w_te(y) - (0.85 if y < 4.3 else 0.7): return M_KREM
+            if kapak_mi(c): return M_KREM
         uygula(kanat_boya)
     elif ad.startswith("yatay"):
-        for sy in (1, -1): dilim(1, m(sy * 2.35), lambda f: True)
-        uygula(lambda c, n: M_KREM if abs(c.y) > 2.35 else M_YESIL)
+        for sy in (1, -1):
+            dilim(1, m(sy * 2.6), lambda f: True)
+        uygula(lambda c, n: M_YESIL if abs(c.y) < 2.6 else M_KREM)
     else:                                          # dikey: dis yuz koyu, ic yuzde arkadaki acik panel
         def hat(v): return v_le(v) + 0.42 * (v_te(v) - v_le(v))
         egik(Vector((m(hat(0)), 0, 0)), (1, -(hat(1) - hat(0)), 0))
