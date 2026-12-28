@@ -2,7 +2,7 @@
 # Calistir: blender --background --factory-startup --python kaan.py -- <cikti_klasoru>
 # 1 Blender birimi = 1 mm. Olculer gercek ucaktan (metre) S = 1000/72 ile cevrilir.
 # Kaynak oranlar: TUSAS brosuru (boy 20.3 m, aciklik 13.4 m, yukseklik 5 m, kanat alani 71.6 m2),
-# P0 on cephe fotografi (kuyruk ~21-22 derece disa yatik, hava aliklari, 5 m on govde genisligi).
+# prototip on cephe fotografi (kuyruk ~21-22 derece disa yatik, hava aliklari, 5 m on govde genisligi). Bicim ve boya: ikinci prototip (P1) fotograflari.
 import bpy, bmesh, math, sys, os, random
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
@@ -46,25 +46,26 @@ def mat(name, rgb, metal=0.0, rough=0.5):
     if b:
         b.inputs["Base Color"].default_value = (*rgb, 1); b.inputs["Metallic"].default_value = metal; b.inputs["Roughness"].default_value = rough
     return mt
-# P0 boyasi, ucus fotograflarindan goz karariyla (sicak, puslu isik dusulerek)
-M_GRI = mat("Govde_acik_gri", (0.48, 0.56, 0.64), 0.1, 0.55)       # arka govde ve kanat: acik mavi-gri
-M_ON = mat("Govde_orta_gri", (0.28, 0.335, 0.39), 0.1, 0.55)       # on govde ve gecis cizgileri
-M_ALT_KOYU = mat("Alik_yani_koyu_gri", (0.12, 0.145, 0.175), 0.1, 0.55)
-M_RADOM = mat("Radom_acik", (0.66, 0.71, 0.76), 0.1, 0.5)
-M_DIKEY = mat("Dikey_kuyruk_gri", (0.17, 0.215, 0.27), 0.1, 0.55)
-M_ACIK = mat("Kirli_beyaz", (0.73, 0.70, 0.63), 0.0, 0.6)            # kanopi arkasindaki zemin
-M_KREM = mat("Krem_yuzey", (0.93, 0.83, 0.67), 0.0, 0.6)           # boyasiz gorunen hareketli yuzeyler
-M_YESIL = mat("Yesil_astar", (0.10, 0.21, 0.165), 0.0, 0.6)        # yatay kuyruk kokundeki serit
-M_ISARET = mat("Isaret_yesili", (0.01, 0.42, 0.13), 0.0, 0.5)
-M_PANEL = mat("Panel_cizgisi", (0.07, 0.075, 0.085), 0.1, 0.6)
+# P1 boyasi (24 Aralik 2026 ucusu), basin fotograflarindan goz karariyla
+M_GRI = mat("Govde_kirli_beyaz", (0.97, 0.96, 0.89), 0.1, 0.55)
+M_RADOM = mat("Radom_koyu_gri", (0.12, 0.135, 0.16), 0.1, 0.5)
+M_SARI = mat("Astar_sari_yesil", (0.50, 0.50, 0.075), 0.0, 0.6)      # kanopi cercevesi, alik dudagi, lule cevresi
+CIKINTI = ((2.45, 0.02), (2.50, -0.28))      # radom arkasindaki cikintilar (x, z)
+M_KOYU = mat("Koyu_gri_panel", (0.055, 0.065, 0.085), 0.1, 0.55)     # kuyruk ucu, dumen seridi, govde pencereleri
+M_ALTGRI = mat("Alt_arka_zeytin_gri", (0.16, 0.17, 0.12), 0.1, 0.6)
+M_PANEL = mat("Panel_cizgisi", (0.24, 0.245, 0.23), 0.1, 0.6)
 M_KANOPI = mat("Kanopi_koyu_mavi_gri", (0.025, 0.036, 0.051), 0.4, 0.12)   # #2c3540
 M_SENSOR = mat("Sensor_cami", (0.025, 0.03, 0.035), 0.3, 0.12)
 M_ALIK = mat("Hava_aligi_ic", (0.04, 0.042, 0.045), 0.0, 0.8)
-M_NOZUL = mat("Nozul", (0.17, 0.15, 0.13), 0.85, 0.4)
+M_NOZUL = mat("Nozul", (0.15, 0.15, 0.16), 0.85, 0.4)
+M_NOZUL_AGIZ = mat("Nozul_agiz", (0.05, 0.05, 0.055), 0.7, 0.45)
+M_KUTU = mat("Kanat_kutusu_gri_bej", (0.76, 0.735, 0.635), 0.1, 0.55)
+M_CERCEVE = mat("Kanopi_cercevesi_koyu", (0.07, 0.08, 0.09), 0.3, 0.35)
+M_SISLIK = mat("Burun_alti_cam_yesilimsi", (0.09, 0.17, 0.10), 0.3, 0.2)
 M_NOZUL_IC = mat("Nozul_ic", (0.015, 0.015, 0.015), 0.3, 0.7)
 M_KIRMIZI = mat("Bayrak_kirmizi", (0.77, 0.004, 0.01), 0.0, 0.5)   # #E30A17
 M_BEYAZ = mat("Beyaz", (0.90, 0.90, 0.90), 0.0, 0.5)
-M_YAZI = mat("Yazi_koyu", (0.008, 0.008, 0.01), 0.0, 0.5)
+M_YAZI = mat("Yazi_koyu", (0.03, 0.033, 0.04), 0.0, 0.5)
 M_STAND = mat("Stand_siyah", (0.02, 0.02, 0.022), 0.2, 0.45)
 M_STAND_YAZI = mat("Stand_yazi_beyaz", (0.95, 0.95, 0.95), 0.0, 0.5)
 
@@ -294,8 +295,7 @@ ST = [(0.15, -0.02, 0.05, -0.03, -0.07, 0.05, -0.11, -0.12),
       (13.0, 0.85, 1.25, 0.72, -0.07, 1.60, -0.80, -0.88),
       (15.0, 0.78, 1.30, 0.66, -0.07, 1.55, -0.72, -0.80),
       (17.0, 0.68, 1.25, 0.58, -0.07, 1.40, -0.62, -0.70),
-      (18.6, 0.60, 1.15, 0.52, -0.07, 1.25, -0.55, -0.60),
-      (19.4, 0.55, 1.05, 0.48, -0.07, 1.10, -0.50, -0.55)]
+      (18.45, 0.61, 1.16, 0.53, -0.07, 1.28, -0.57, -0.63)]
 XS = [r[0] for r in ST]
 F = [pchip(XS, [r[k] for r in ST]) for k in range(1, 8)]
 F.insert(3, None)
@@ -307,7 +307,7 @@ def dogrusal(noktalar):
         return noktalar[-1][1]
     return f
 # chine'in ustten gorunusu: burun yani duz, 5.2 m'de kose, alik omzu 6.3 m'de ikinci kose
-YC = [(0.15, 0.07), (0.6, 0.30), (1.5, 0.62), (2.5, 0.83), (5.2, 1.10), (6.3, 2.05), (9.0, 2.15), (13.0, 2.15), (15.0, 2.10), (17.0, 2.00), (18.6, 1.85), (19.4, 1.60)]
+YC = [(0.15, 0.07), (0.6, 0.30), (1.5, 0.62), (2.5, 0.83), (5.2, 1.10), (6.3, 2.05), (9.0, 2.15), (13.0, 2.15), (15.0, 2.10), (17.0, 2.00), (18.45, 1.87)]
 F[3] = dogrusal(YC)
 def chaikin(pts, sharp, it=2):
     """Kapali profili yumusatir; sharp=True koseler (chine) oldugu gibi kalir."""
@@ -329,24 +329,25 @@ def sec(x):
     sharp = [i in (4, len(right) + 2) for i in range(len(prof))]
     return [V(x, p.x, p.y) for p in chaikin(prof, sharp)]
 zt_f, zb_f = F[0], F[7]
-xs = [0.15, 0.3, 0.45, 0.6, 0.8] + [1.0 + 0.25 * i for i in range(74)] + [19.4]
-xs = sorted(set(round(x, 4) for x in xs + [p_[0] for p_ in YC] if x <= 19.4))
+xs = [0.15, 0.3, 0.45, 0.6, 0.8] + [1.0 + 0.25 * i for i in range(74)] + [18.45]
+xs = sorted(set(round(x, 4) for x in xs + [p_[0] for p_ in YC] if x <= 18.45))
 fuselage = loft("govde_loft", [[V(0, 0, -0.07)]] + [sec(x) for x in xs], M_GRI)
 
 # kanopi ve arkasindaki sirt tek loft: cam kisa ve alt kenari kose yapan cokgen, cerceveler 0.35 mm kabarik,
 # arka cerceveden sonra ayni kesit govde rengi sirt olarak alcalir
 CAM0, CAM1 = 3.35, 6.45
-CERCEVE = [(CAM0, 3.55), (4.40, 4.60), (6.22, CAM1)]     # on uc, on cam kemeri, arka kemer
-CAN_Z0, CERCEVE_D = 0.55, 0.35
+CERCEVE = [(4.44, 4.52)]                                # on ucte birdeki ince kemer
+CAN_Z0, CERCEVE_D = 0.55, 0.25
 can_w = dogrusal([(3.35, 0.12), (3.8, 0.42), (4.4, 0.62), (5.0, 0.68), (5.7, 0.66), (6.45, 0.50), (7.2, 0.46), (8.5, 0.40), (10.0, 0.33), (11.4, 0.20)])
 can_z = pchip([3.35, 3.8, 4.4, 5.0, 5.7, 6.45, 7.2, 8.5, 10.0, 11.4], [0.76, 1.09, 1.35, 1.44, 1.42, 1.33, 1.22, 1.11, 0.99, 0.86])
-can_alt = dogrusal([(3.35, 0.73), (3.9, 0.83), (5.6, 0.90), (6.45, 1.12)])     # camin alt kenari
+can_alt = dogrusal([(3.35, 0.72), (3.9, 0.76), (5.6, 0.79), (6.45, 0.86)])     # camin alt kenari
 def can_acilar(x):
     a0 = math.asin(max(0.02, min(0.95, (can_alt(x) - CAN_Z0) / (can_z(x) - CAN_Z0))))
     a1 = min(a0 + 0.16, 1.45)
     sag = [(-0.45, 0), ((a0 - 0.45) / 2, 0), (a0 - 0.004, 0), (a0, 1), (a1, 1)]
     cam = [(a1 + 0.004 + (math.pi - 2 * a1 - 0.008) * i / 20, 0) for i in range(21)]
     return sag + cam + [(math.pi - a, k) for a, k in sag[::-1]]
+def cam_arkasi(z): return 5.50 + (z - 0.75) * 0.95       # camin arka siniri: yukari ciktikca geriye
 def can_loft():
     xs_ = [CAM0 + 0.12 * i for i in range(26)] + [3.9, 5.6, 5.0, 5.7, CAM1, 6.8, 7.2, 7.8, 8.5, 9.25, 10.0, 10.7, 11.4]
     for a, b in CERCEVE: xs_ += [a, b, a - 0.012, b + 0.012]
@@ -357,30 +358,40 @@ def can_loft():
         ring = []
         for a, kenar in can_acilar(min(x, CAM1)):
             p = V(x, can_w(x) * math.cos(a), CAN_Z0 + (can_z(x) - CAN_Z0) * math.sin(a))
-            if x <= CAM1 and (kenar or (k_ and 0 < math.sin(a) and a0_(x) <= a <= math.pi - a0_(x))):
+            if x <= min(CAM1, cam_arkasi(p.z / S) + 0.15) and (kenar or (k_ and 0 < math.sin(a) and a0_(x) <= a <= math.pi - a0_(x))):
                 p += Vector((0, math.cos(a), math.sin(a))) * CERCEVE_D
             ring.append(p)
         rings.append(ring)
     o = loft("kanopi", rings, M_GRI)
-    o.data.materials.append(M_KANOPI)
+    for mt in (M_KANOPI, M_SARI, M_CERCEVE): o.data.materials.append(mt)
     n = len(rings[0])
     for i in range(len(xs_) - 1):
-        if xs_[i + 1] <= CAM1 and not (kemer[i] or kemer[i + 1]):
-            for j in range(5, 25): o.data.polygons[i * n + j].material_index = 1
+        if xs_[i + 1] > CAM1: continue
+        ince = kemer[i] and kemer[i + 1]
+        for j in range(2, n - 3): o.data.polygons[i * n + j].material_index = 3 if ince else 1
+        for j in (2, 3, 4, n - 6, n - 5, n - 4): o.data.polygons[i * n + j].material_index = 2   # alt kenar
+        if xs_[i + 1] <= 3.6:
+            for j in range(2, n - 3): o.data.polygons[i * n + j].material_index = 2
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    no = Vector((1, 0, -0.95)).normalized(); arka = 0.15
+    for d_ in (0.0, arka):
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=V(cam_arkasi(0.75) + d_, 0, 0.75), plane_no=no, dist=1e-4)
+    for f in bm.faces:
+        if f.material_index not in (1, 2, 3): continue
+        c = f.calc_center_median() / S
+        d = c.x - cam_arkasi(c.z)
+        if d > arka: f.material_index = 0
+        elif d > 0: f.material_index = 2
+    bm.to_mesh(o.data); bm.free()
     return o
 def a0_(x): return can_acilar(x)[3][0]
 canopy = can_loft()
 
-# kanopi onunde fasetli Karat IRST, burun altinda fasetli Toygun EO kapagi
-def irst_ring(x, hw, h0, h1, hw2):
-    z = zt_f(x)
-    return [V(x, -hw, z - 0.06), V(x, hw, z - 0.06), V(x, hw, z + h0), V(x, hw2, z + h1), V(x, -hw2, z + h1), V(x, -hw, z + h0)]
-irst = loft("irst", [[V(2.55, 0, zt_f(2.55) - 0.01)], irst_ring(2.72, 0.10, 0.03, 0.07, 0.06), irst_ring(2.92, 0.16, 0.07, 0.15, 0.10),
-                     irst_ring(3.10, 0.19, 0.10, 0.19, 0.13), irst_ring(3.28, 0.19, 0.10, 0.19, 0.13)], M_SENSOR)
+# burun alti: cok basik, kucuk yesilimsi siskinlik (0.6 mm)
 def eots_ring(x, k=1.0):
     zb = zb_f(x)
-    return [V(x, -0.25 * k, zb + 0.10), V(x, -0.20 * k, zb - 0.10), V(x, -0.09 * k, zb - 0.15 * k), V(x, 0.09 * k, zb - 0.15 * k), V(x, 0.20 * k, zb - 0.10), V(x, 0.25 * k, zb + 0.10)]
-eots = loft("eots", [[V(1.9, 0, zb_f(1.9) + 0.04)], eots_ring(2.25, 0.55), eots_ring(2.5), eots_ring(3.05), eots_ring(3.3, 0.7), [V(3.5, 0, zb_f(3.5) + 0.06)]], M_SENSOR)
+    return [V(x, -0.22 * k, zb + 0.08), V(x, -0.14 * k, zb - 0.045 * k), V(x, 0.14 * k, zb - 0.045 * k), V(x, 0.22 * k, zb + 0.08)]
+eots = loft("eots", [eots_ring(2.45, 0.6), eots_ring(2.65), eots_ring(3.05), eots_ring(3.25, 0.6)], M_SISLIK)
 
 # yan hava aliklari (P1: kanopi hizasinda, daha geride, daha buyuk; egik agiz, DSI benzeri govde sisligi)
 ZI = -0.10 - 0.02 / S   # alik ust yuzu: bolme duzleminin 0.02 mm alti
@@ -413,33 +424,46 @@ def boom(sign):
         pts = [(y0, zc - h + c), (y0, zc + h - c), (y0 + c, zc + h), (y1 - c, zc + h), (y1, zc + h - c), (y1, zc - h + c), (y1 - c, zc - h), (y0 + c, zc - h)]
         r = [V(x, sign * y, z) for y, z in pts]
         return r if sign > 0 else r[::-1]
-    return loft("kiris", [ring(15.5, 1.42, 2.0, 0.17, 0.07), ring(19.6, 1.42, 2.0, 0.17, 0.07), ring(20.2, 1.64, 2.0, 0.13, 0.03, -0.03), ring(20.7, 1.80, 2.0, 0.09, 0.01, -0.06), ring(21.3, 1.95, 2.0, 0.075, 0.005, -0.075)], M_GRI)   # ucu ustten sivri, yandan incelen kama (lule agzi 20.3 m)
+    return loft("kiris", [ring(15.5, 1.42, 2.0, 0.17, 0.07), ring(19.6, 1.42, 2.0, 0.17, 0.07), ring(20.2, 1.64, 2.0, 0.11, 0.02, -0.04), ring(20.5, 1.80, 2.0, 0.09, 0.01, -0.06), ring(20.8, 1.95, 2.0, 0.075, 0.005, -0.075)], M_GRI)   # ucu ustten sivri, yandan incelen kama
+
+# luleler arasindaki orta kuyruk konisi
+def koni():
+    def ring(x, hw, zl, zh):
+        c = min(0.08, hw / 2)
+        return [V(x, y, z) for y, z in ((-hw, zl + c), (-hw, zh - c), (-hw + c, zh), (hw - c, zh), (hw, zh - c), (hw, zl + c), (hw - c, zl), (-hw + c, zl))]
+    return loft("koni", [ring(17.8, 0.45, -0.45, 0.40), ring(18.9, 0.45, -0.32, 0.26), ring(19.9, 0.24, -0.22, 0.12), ring(20.8, 0.07, -0.17, 0.02)], M_GRI)
 
 # ikiz motor nozulu (F110): dis yuzde petal/yaprak cizgileri, icte kademeli delik, flameholder ve turbin hub'i
-NZ_Y, NZ_Z = 0.76, -0.06
-NZ_X0, NZ_X1 = 19.45, 20.3
+NZ_Y, NZ_Z = 0.98, -0.06
+NZ_X0, NZ_X1 = 18.45, 19.3     # P1'de luleler kuyruk uclarindan yaklasik 2 m icerde
+GW, GD = 0.6, 0.4     # oyuk genislik/derinlik (mm): 0.4 nozulla secilebilir, orta kalinlik
 def nz_r(x): return 0.57 + (0.52 - 0.57) * (x - NZ_X0) / (NZ_X1 - NZ_X0)
-def nozzle(sign): return revolve_x("nozul", [(18.8, 0), (18.8, 0.57), (NZ_X0, 0.57), (NZ_X1, 0.52), (NZ_X1, 0)], sign * NZ_Y, NZ_Z, mt=M_NOZUL)
+def nozzle(sign): return revolve_x("nozul", [(17.8, 0), (17.8, 0.57), (NZ_X0, 0.57), (NZ_X1, 0.52), (NZ_X1, 0)], sign * NZ_Y, NZ_Z, mt=M_NOZUL)
 def nozzle_in(sign):
-    return revolve_x("nozul_ic", [(19.55, 0), (19.55, 0.25), (19.80, 0.25), (19.80, 0.34), (20.02, 0.34), (20.02, 0.43), (20.7, 0.43), (20.7, 0)],
+    return revolve_x("nozul_ic", [(18.55, 0), (18.55, 0.25), (18.80, 0.25), (18.80, 0.34), (19.02, 0.34), (19.02, 0.43), (19.7, 0.43), (19.7, 0)],
                      sign * NZ_Y, NZ_Z, mt=M_NOZUL_IC)
 def nozzle_petals(sign):
     cy, cz = m(sign * NZ_Y), m(NZ_Z); out = []
     for i in range(16):
         th = 2 * math.pi * (i + 0.5) / 16        # yarim adim: hicbir oyuk bolme duzlemine yanasip ince serit birakmaz
         if sign < 0: th = math.pi - th           # sol lule sagin aynasi
-        for x0, x1 in ((m(19.50), m(NZ_X1) + 1.0),) if i % 2 == 0 else ((m(19.95), m(NZ_X1) + 1.0),):
+        for x0, x1 in ((m(18.50), m(NZ_X1) + 1.0),) if i % 2 == 0 else ((m(18.95), m(NZ_X1) + 1.0),):
             ra = lambda x: m(nz_r(min(x / S, NZ_X1))) - GD
-            out.append(radial_bar("petal", cy, cz, th, x0, x1, ra(x0), ra(x0) + 3.0, ra(x1), ra(x1) + 3.0, GW / 2, M_PANEL))
-    for xr in (19.50, 19.95):
+            out.append(radial_bar("petal", cy, cz, th, x0, x1, ra(x0), ra(x0) + 1.0, ra(x1), ra(x1) + 1.0, GW / 2, M_PANEL))
+    for xr in (18.50, 18.95):
         out.append(torus_x("petal_halka", m(xr) - GW / 2, m(xr) + GW / 2, m(nz_r(xr)) - GD, m(nz_r(xr)) + 1.0, cy, cz, 48, M_PANEL))
     return out
+def oyuklu_nozul(sign):
+    # oyuklar govde birlesiminden once tek tek acilir; birlesik govdede kesiciler disari tasan kil parcalar birakiyordu
+    o = nozzle(sign)
+    for c in nozzle_petals(sign): o = boolean(o, c, 'DIFFERENCE', simple=True)
+    return o
 def nozzle_core(sign):
-    cy, cz = m(sign * NZ_Y), m(NZ_Z); out = [revolve_x("hub", [(19.50, 0), (19.50, 0.12), (19.88, 0.12), (20.02, 0)], sign * NZ_Y, NZ_Z, 24, M_NOZUL)]
-    out.append(torus_x("flameholder", m(19.64), m(19.64) + 0.8, m(0.19), m(0.19) + 1.0, cy, cz, 36, M_NOZUL))
+    cy, cz = m(sign * NZ_Y), m(NZ_Z); out = [revolve_x("hub", [(18.50, 0), (18.50, 0.12), (18.88, 0.12), (19.02, 0)], sign * NZ_Y, NZ_Z, 24, M_NOZUL)]
+    out.append(torus_x("flameholder", m(18.64), m(18.64) + 0.8, m(0.19), m(0.19) + 1.0, cy, cz, 36, M_NOZUL))
     for i in range(3):
         th = math.radians(90 + 120 * i)
-        out.append(radial_bar("destek", cy, cz, th, m(19.60), m(19.60) + 1.6, m(0.10), m(0.27), m(0.10), m(0.27), 0.3, M_NOZUL))
+        out.append(radial_bar("destek", cy, cz, th, m(18.60), m(18.60) + 1.6, m(0.10), m(0.27), m(0.10), m(0.27), 0.3, M_NOZUL))
     return out
 
 # =====================================================================
@@ -453,7 +477,7 @@ def foil(le, te, t, z0, pos):
     return [pos(x, z) for x, z in pts]
 
 # ana kanat (sag): hucum kenari 42 derece, firar kenari neredeyse duz (5 derece ileri), uc veteri 2 m
-# (P0 ustten fotografi: firar kenari govdeye dik, kanat koku yatay kuyrugun hucum kenarina kadar uzanir)
+# (ustten fotograf: firar kenari govdeye dik, kanat koku yatay kuyrugun hucum kenarina kadar uzanir)
 T42, T5 = math.tan(math.radians(42)), math.tan(math.radians(5))
 def w_le(y): return 9.5 + (y - 1.9) * T42
 def w_te(y): return 16.2 - (y - 1.9) * T5
@@ -466,10 +490,10 @@ def wing_loft():
 
 # yatay kuyruk (sag): kok y=2.0 (kiris dis yuzu), aciklik 2.75 m
 def s_le(y): return 16.6 + (y - 2.0) * math.tan(math.radians(42))
-def s_te(y): return 21.2 - (y - 2.0) * math.tan(math.radians(3))
+def s_te(y): return 21.6 - (y - 2.85) * 0.35      # firar kenari disa dogru one kacik
 def s_t(y): return m(0.20 + (0.08 - 0.20) * (y - 1.6) / (5.0 - 1.6))
 def stab_loft():
-    rings = [foil(m(s_le(y)), m(s_te(y)), s_t(y), ZS, lambda x, z, y=y: Vector((x, m(y), z))) for y in (1.6, 5.0)]
+    rings = [foil(m(s_le(y)), m(s_te(y)), s_t(y), ZS, lambda x, z, y=y: Vector((x, m(y), z))) for y in (1.6, 5.05)]
     return loft("yatay_loft", rings, M_GRI)
 
 # dikey kuyruk (sag): yerel duzlemde (x=veter, v=aciklik, w=kalinlik), dis yuzu duz
@@ -477,20 +501,21 @@ CANT = math.radians(26)
 TV0 = Vector((0, m(1.45), m(0.225)))
 MT = Matrix(((1, 0, 0, 0), (0, math.sin(CANT), -math.cos(CANT), TV0.y), (0, math.cos(CANT), math.sin(CANT), TV0.z), (0, 0, 0, 1)))
 FIN_H = 2.65     # dikey kuyruk acikligi (m, egik duzlemde): P1 yuksekligi (5 m, takim dahil) icin
+DUMEN = 0.60     # dumen cizgisinin veter orani
 T_LE, T_TE = math.tan(math.radians(37)), math.tan(math.radians(16))
-def v_le(v): return 15.7 + v * T_LE
-def v_te(v): return 18.75 + v * T_TE
+def v_le(v): return 14.7 + v * T_LE
+def v_te(v): return 17.7 + v * T_TE
 def v_t(v): return m(0.25 + (0.09 - 0.25) * v / FIN_H)
 def fin_loft_local():
     rings = [foil(m(v_le(v)), m(v_te(v)), v_t(v), 0.0, lambda x, z, v=v: Vector((x, m(v), z))) for v in (0.0, FIN_H)]
     return loft("dikey_loft", rings, M_GRI)
 
 Y_KOK = 2.2     # kanat kok kesimi: govde yan kenarinin (2.15) disinda, ikisi ust uste binip kirinti birakmasin
-wingL0 = tip_clip(wing_loft(), (m(w_le(6.7)), m(6.7)), (m(w_te(6.25)), m(6.25)), m(5), m(25), m(0.5))
+wingL0 = wing_loft()
 stub_r = boolean(copy_obj(wingL0, "kok_sag"), box("k", m(7), m(17), m(0.9), m(Y_KOK), ZS + 0.02, ZS + 10), 'INTERSECT')
 stub_l = mirror_y(stub_r, "kok_sol")
 wing_reg = boolean(copy_obj(wingL0, "kanat_bolge"), box("k", m(7), m(17), m(Y_KOK), m(8), ZS - 5, ZS + 10), 'INTERSECT')
-stabL0 = tip_clip(stab_loft(), (m(s_le(5.0)), m(5.0)), (m(s_te(4.55)), m(4.55)), m(10), m(30), m(0.5))
+stabL0 = boolean(stab_loft(), prism("kes", [(m(15), m(1.5)), (m(20.2), m(1.5)), (m(21.7), m(3.0)), (m(21.7), m(6)), (m(15), m(6))], -30, 30), 'INTERSECT')   # arka ic kose egik
 stab_reg = boolean(copy_obj(stabL0, "yatay_bolge"), box("k", m(15), m(23), m(1.98), m(6), ZS - 5, ZS + 10), 'INTERSECT')
 fin_reg = tip_clip(fin_loft_local(), (m(v_le(FIN_H)), m(FIN_H)), (m(v_te(FIN_H - 0.15)), m(FIN_H - 0.15)), m(10), m(30), m(-2)); fin_reg.data.transform(MT)
 remove(wingL0, stabL0)
@@ -518,10 +543,10 @@ wtab, wslot, wslit, wkab = tab_and_slot(m(11.2), m(14.2), m(1.45), m(Y_KOK) + 0.
 stab_tab, stab_slot, stab_slit, stab_kab = tab_and_slot(m(17.6), m(19.8), m(1.6), m(2.0) + 0.6, ZS, ZS + 1.6, m(2.0),
                                                         (8.5, 17.5, 26.5), (8.5, 17.5, 22.5))
 # dikey kuyruk tirnagi: yerel kutu, dis yuze yaslanik. kalinlik yonunde iki yanda 0.2; yuva ile govde yuzeyi
-# arasinda en az 0.6 mm cidar kalsin diye tirnak 17.25 m'de biter
-ftab = box("tirnak", m(16.1), m(17.25), m(-0.26), m(0.35), 0.0, 1.4, M_GRI); ftab.data.transform(MT)
-fslot = box("yuva", m(16.1) - CL, m(17.25) + CL, m(-0.26) - CL, m(0.35) + 0.3, -CL, 1.4 + CL, M_GRI); fslot.data.transform(MT)
-KEY_SAG, KEY_SOL = (m(16.1) + c - RIB / 2 for c in (4.0, 6.2))
+# arasinda en az 0.6 mm cidar kalsin diye tirnak 16.25 m'de biter
+ftab = box("tirnak", m(15.1), m(16.25), m(-0.26), m(0.35), 0.0, 1.4, M_GRI); ftab.data.transform(MT)
+fslot = box("yuva", m(15.1) - CL, m(16.25) + CL, m(-0.26) - CL, m(0.35) + 0.3, -CL, 1.4 + CL, M_GRI); fslot.data.transform(MT)
+KEY_SAG, KEY_SOL = (m(15.1) + c - RIB / 2 for c in (4.0, 6.2))
 
 # =====================================================================
 # 3) GOVDE BIRLESIMI
@@ -535,14 +560,16 @@ def blade(x, y, z, sign, ln, h, hw=0.3):
     r2 = [Vector((x - ln / 2 + 1.2, y - hw, zz(h))), Vector((x + ln / 2 - 0.3, y - hw, zz(h))), Vector((x + ln / 2 - 0.3, y + hw, zz(h))), Vector((x - ln / 2 + 1.2, y + hw, zz(h)))]
     rs = [r0, r1, r2] if sign > 0 else [r[::-1] for r in (r0, r1, r2)]
     return loft("anten", rs, M_GRI)
-def pitot(sign):
-    p0 = Vector((m(1.75), sign * m(0.50), m(-0.065))); d = Vector((-math.cos(math.radians(28)), sign * math.sin(math.radians(28)), 0))
-    return cyl("pitot", p0, p0 + d * 7.0, 0.4, 8, M_NOZUL)
-ants = [pitot(1), pitot(-1)]
-for x_, y_ in ((8.3, 0.0), (13.4, 0.0), (17.6, 0.0)): ants.append(blade(m(x_), m(y_), m(max(zt_f(x_), can_z(x_) if x_ < 11 else 0)) - 0.2, 1, 3.6, 3.0))
+def cikinti(sign, x, z):
+    """govde yanindan 0.6 mm tasan kisa koyu cikinti."""
+    hit = fus_bvh.ray_cast(V(x, sign * 2.0, z), Vector((0, -sign, 0)))[0]
+    y = abs(hit.y)
+    return box("cikinti", m(x), m(x) + 2.0, *sorted((sign * (y - 1.0), sign * (y + 0.6))), m(z) - 0.45, m(z) + 0.45, M_KOYU)
+fus_bm = bmesh.new(); fus_bm.from_mesh(fuselage.data); fus_bvh = BVHTree.FromBMesh(fus_bm); fus_bm.free()
+ants = [cikinti(s_, x_, z_) for s_ in (1, -1) for x_, z_ in CIKINTI]
 for x_, y_ in ((5.0, 0.0), (7.7, 0.0)): ants.append(blade(m(x_), m(y_), m(zb_f(x_)) + 0.4, -1, 3.0, 2.2))
 
-adds = [canopy, irst, eots, intake(1), intake(-1), dsi(1), dsi(-1), boom(1), boom(-1), nozzle(1), nozzle(-1), stub_r, stub_l] + ants
+adds = [canopy, eots, intake(1), intake(-1), dsi(1), dsi(-1), boom(1), boom(-1), koni(), oyuklu_nozul(1), oyuklu_nozul(-1), stub_r, stub_l] + ants
 if "--debug" in sys.argv:
     print("DBG govde_loft", nonmanifold(fuselage))
     for a in adds: print("DBG", a.name, nonmanifold(a))
@@ -559,7 +586,6 @@ body.name = "govde"
 print("GOVDE_BIRLESIM_OK", len(body.data.vertices), "acik", nonmanifold(body))
 
 # ---------------- panel cizgileri (oyuk) ----------------
-GW, GD = 0.6, 0.4     # oyuk genislik/derinlik (mm): 0.4 nozulla secilebilir, orta kalinlik
 def ribbon(p0, p1, bvh, sign, width=GW, depth=GD, step=1.0, mt=M_PANEL):
     """p0->p1 (x,y mm) dogrusu boyunca yuzeyi izleyen oyuk kesici. sign=+1 ust yuzey, -1 alt yuzey."""
     p0, p1 = Vector(p0), Vector(p1); t = (p1 - p0).normalized()
@@ -595,7 +621,7 @@ def add_saw(x0, y0, x1, y1, sign, pitch=0.24, amp=0.11, bvh=bv, lst=cuts):
     add_poly(pts, sign, bvh, lst)
 
 # ust: radom eki, kokpit arkasi ayrim cizgisi, sirt ve motor kaportasi panelleri
-add_line((2.35, -0.40), (2.35, 0.40), 1)
+add_line((2.45, -0.40), (2.45, 0.40), 1)
 add_line((1.2, -0.22), (1.2, 0.22), 1)
 add_line((6.85, -0.80), (6.85, 0.80), 1, depth=0.45)         # kokpit arkasi ayrim cizgisi
 for sy in (1, -1):
@@ -653,7 +679,7 @@ if sock_top_z > ZS - 0.8: FAIL.append("soket bolme duzlemine cok yakin")
 if B_AC.x < X_ALT + 6: FAIL.append("soket alt-arka parcada degil")
 
 # ---------------- tum kesiciler ----------------
-cutters = cuts + pins + nozzle_petals(1) + nozzle_petals(-1) + [sock, pocket(1), pocket(-1), nozzle_in(1), nozzle_in(-1), wslot, mirror_y(wslot, "y"), stab_slot, mirror_y(stab_slot, "y"), fslot, mirror_y(fslot, "y")]
+cutters = cuts + pins + [sock, pocket(1), pocket(-1), nozzle_in(1), nozzle_in(-1), wslot, mirror_y(wslot, "y"), stab_slot, mirror_y(stab_slot, "y"), fslot, mirror_y(fslot, "y")]
 if "--debug" in sys.argv:
     for i, c in enumerate(cutters):
         print("DBG kesici", i, c.name, nonmanifold(c), end=" ")
@@ -683,7 +709,8 @@ ayna = mirror_y(fslot, "y")
 kesici2 += [kaburgali(fslot, fkab[:1], "y_sag"), kaburgali(ayna, fkab[1:], "y_sol")]; remove(ayna)
 govde_ham = copy_obj(body, "govde_ham"); govde_ham2 = copy_obj(body, "govde_ham2")
 agiz_kanat, agiz_yatay, agiz_dikey = (copy_obj(o, "agiz") for o in (wslot, stab_slot, fslot))
-body = boolean(body, join("kesiciler", cutters), 'DIFFERENCE'); body.name = "govde"
+body = boolean(body, join("kesiciler", cutters), 'DIFFERENCE')
+body.name = "govde"
 print("GOVDE_KESIM_OK", len(body.data.vertices), "acik", nonmanifold(body))
 for c in nozzle_core(1) + nozzle_core(-1): body = boolean(body, c, 'UNION', simple=True)
 body.name = "govde"
@@ -719,7 +746,7 @@ fin_r = finish(fin_reg, ftab, agiz_dikey, MT.to_3x3() @ Vector((0, 1, 0)), "dike
 bs = bvh_of(stab_r); sl = []
 def spiv(y): return s_le(y) + 0.45 * (s_te(y) - s_le(y))
 add_line((spiv(2.4), 2.4), (spiv(4.5), 4.5), 1, bs, sl, 0.5)
-add_line((s_le(2.35) + 0.5, 2.35), (s_te(2.35) - 0.35, 2.35), 1, bs, sl, 0.35)
+add_line((s_le(2.35) + 0.5, 2.35), (20.6, 2.35), 1, bs, sl, 0.35)
 stab_r = boolean(stab_r, join("sl", sl), 'DIFFERENCE'); stab_r.name = "yatay_sag"
 # kanat ust yuzu: flaperon / kanatcik / hucum kenari flap cizgileri
 bw = bvh_of(wing_r); wc = []
@@ -744,7 +771,7 @@ def flat_line(p0, p1, d=GD):
     q = [p0 - n, p0 + n, p1 + n, p1 - n]
     o = loft("oyuk", [[Vector((a.x, a.y, -1.0)) for a in q], [Vector((a.x, a.y, d)) for a in q]], M_PANEL)
     o.data.transform(MT); return o
-def hinge(v): return (m(v_le(v) + 0.70 * (v_te(v) - v_le(v))), m(v))
+def hinge(v): return (m(v_le(v) + DUMEN * (v_te(v) - v_le(v))), m(v))
 fc = [flat_line(hinge(0.55), hinge(FIN_H - 0.55)), flat_line(hinge(FIN_H - 0.55), (m(v_te(FIN_H - 0.55)) - m(0.35), m(FIN_H - 0.55)), 0.3),
       flat_line(hinge(0.55), (m(v_te(0.55)) - m(0.35), m(0.55)), 0.3)]
 fin_r = boolean(fin_r, join("fc", fc), 'DIFFERENCE')
@@ -783,6 +810,18 @@ for o, n in ((uf, "govde_ust_on"), (ur, "govde_ust_arka"), (lf, "govde_alt_on"),
         bm = bmesh.new(); bm.from_mesh(o.data)
         for e in [e for e in bm.edges if not e.is_manifold][:12]: print("   KENAR", [tuple(round(c_ / S, 3) for c_ in v.co) for v in e.verts], len(e.link_faces))
         bm.free()
+# burun sondasi: burun ucu + cubuk + yassi pim tek parca; alti bolme duzleminde, destek istemez.
+# pim ust-on govdenin altindaki oluga girer (alt yariyla kapanir), dikdortgen kesit donmeyi onler
+PX = m(0.40)
+def cubuk(name, x0, x1, hw, h, mt=M_GRI): return box(name, x0, x1, -hw, hw, ZS, ZS + h, mt)
+sonda = boolean(copy_obj(uf, "burun_sondasi"), box("k", -BIG, PX, -BIG, BIG, ZS - 5, BIG), 'INTERSECT', simple=True)
+for c in (cubuk("cubuk", m(-1.57), PX - 0.5, 0.6, 1.5), cubuk("pim_", PX - 1.0, PX + 8.0, 0.6, 1.3)):
+    sonda = boolean(sonda, c, 'UNION')
+sonda.name = "burun_sondasi"
+if bbox(sonda)[1].x - bbox(sonda)[0].x < m(1.57) + 12: FAIL.append("burun sondasi birlesimi eksik")
+uf = boolean(uf, box("k", -BIG, PX, -BIG, BIG, ZS - 5, BIG), 'DIFFERENCE', simple=True)
+uf = boolean(uf, box("oluk", PX - 1.0, PX + 8.0 + CL, -0.6 - CL, 0.6 + CL, ZS - 1.0, ZS + 1.3 + CL), 'DIFFERENCE', simple=True)
+uf.name = "govde_ust_on"
 if "--debug2" in sys.argv: sys.exit(0)
 remove(body)
 
@@ -802,20 +841,6 @@ def text_bm(txt, height):
     cx, cy = (max(xs_) + min(xs_)) / 2, (max(ys) + min(ys)) / 2
     for v in bm.verts: v.co = Vector(((v.co.x - cx) * s, (v.co.y - cy) * s, 0))
     return bm
-
-def kaan_bm(h):
-    """KAAN yazisi: duz geometrik harfler, A'lar yatay cizgisiz."""
-    t = 0.27 * h; K, A, N = 0.78 * h, 0.94 * h, 0.82 * h; ara = 0.11 * h
-    k = [[(0, 0), (t, 0), (t, h), (0, h)],
-         [(t, 0.36 * h), (t, 0.64 * h), (K - 1.25 * t, h), (K, h)],
-         [(t, 0.64 * h), (K, 0), (K - 1.25 * t, 0), (t, 0.36 * h)]]
-    a = [[(0, 0), (1.12 * t, 0), (A / 2, h - 1.55 * t), (A - 1.12 * t, 0), (A, 0), (A / 2 + 0.55 * t, h), (A / 2 - 0.55 * t, h)]]
-    n = [[(0, 0), (t, 0), (t, h), (0, h)], [(N - t, 0), (N, 0), (N, h), (N - t, h)],
-         [(t, h), (t, h - 1.45 * t), (N - t, 0), (N - t, 1.45 * t)]]
-    polys, x = [], 0.0
-    for harf, en in ((k, K), (a, A), (a, A), (n, N)):
-        polys += [[(x + u, v) for u, v in p] for p in harf]; x += en + ara
-    return poly_bm([[(u - (x - ara) / 2, v - h / 2) for u, v in p] for p in polys])
 
 def poly_bm(polys):
     """Icbukey cokgenleri dogru ucgenler (hilal/yildiz icin tessellate_polygon)."""
@@ -857,34 +882,20 @@ def flag_polys(G):
     return [[(0, 0), (1.5 * G, 0), (1.5 * G, G), (0, G)]], [cres, star]
 
 decals = {}
-# bayrak: dikey kuyruk dis (duz) yuzu, gonder burna dogru
-G = 4.0; fo = Vector((m(18.15) - 0.75 * G, m(2.12) - G / 2, 0))   # 6 x 4 mm, ucun altinda
+# dikey kuyruk dis (duz) yuzu: ustte bayrak, altta kuyruk numarasi. her yan kendi tarafindan okunur:
+# sagda yazi one (burna), solda arkaya dogru ilerler. sol parca sag tarafta kurulup aynalanir.
 bf = bvh_of(fin_r)
-def fin_frame(local_xy):
-    return MT @ Vector((local_xy[0], local_xy[1], 0))
-o_w = fin_frame((fo.x, fo.y)); U_w = (MT.to_3x3() @ Vector((1, 0, 0))); V_w = (MT.to_3x3() @ Vector((0, 1, 0))); ray_w = MT.to_3x3() @ Vector((0, 0, 1))
-red, white = flag_polys(G)
-fl_r = place_decal("bayrak_kirmizi_sag", poly_bm(red), o_w, U_w, V_w, ray_w, bf, 0.06, M_KIRMIZI, False)
-fl_w = place_decal("bayrak_beyaz_sag", poly_bm(white), o_w, U_w, V_w, ray_w, bf, 0.12, M_BEYAZ, False)
-decals["dikey_sag"] = [fl_r, fl_w]
-decals["dikey_sol"] = [mirror_y(fl_r, "bayrak_kirmizi_sol"), mirror_y(fl_w, "bayrak_beyaz_sol")]
-# bayragin altindaki yesil-beyaz ucus testi isareti
-ix, iv = m(18.15) + 0.6, m(2.12) - G / 2 - 2.8
-def isaret(name, noktalar, off, mt):
-    return place_decal(name, poly_bm([[(x - fo.x, y - fo.y) for x, y in noktalar]]), o_w, U_w, V_w, ray_w, bf, off, mt, False)
-ye = isaret("isaret_yesil_sag", [(ix - 2.3, iv - 1.7), (ix + 1.0, iv - 1.7), (ix + 2.3, iv + 1.7), (ix - 1.0, iv + 1.7)], 0.06, M_ISARET)
-be = isaret("isaret_beyaz_sag", [(ix - 0.9, iv - 1.2), (ix - 0.15, iv - 1.2), (ix + 0.9, iv + 1.2), (ix + 0.15, iv + 1.2)], 0.12, M_BEYAZ)
-decals["dikey_sag"] += [ye, be]
-decals["dikey_sol"] += [mirror_y(ye, "isaret_yesil_sol"), mirror_y(be, "isaret_beyaz_sol")]
-bu = bvh_of(uf); kd = []
-for s_ in (1, -1):   # KAAN yazisi: kanopinin hemen arkasinda, ust yan egimli yuzde (harf yuksekligi 7 mm)
-    nrm = Vector((0, 0.57 * s_, 0.82))
-    org = V(7.44, s_ * 0.90, 0.8) + nrm * m(1.0)
-    c8, s8 = math.cos(math.radians(8)), math.sin(math.radians(8))   # satir one dogru orta eksene yaklasir
-    yazi = kaan_bm(8.5)
-    bmesh.ops.subdivide_edges(yazi, edges=yazi.edges[:], cuts=4, use_grid_fill=True)
-    kd.append(place_decal("kaan_yazi_" + ("sag" if s_ > 0 else "sol"), yazi, org, (-s_ * c8, -s8, 0), (0.115, -0.82 * s_, 0.57), -nrm, bu, 0.16, M_YAZI))
-decals["govde_ust_on"] = kd
+def fin_yeri(v, oran): return MT @ Vector((m(v_le(v) + oran * (v_te(v) - v_le(v))), m(v), 0))
+U_x, V_w, ray_w = (MT.to_3x3() @ Vector(a) for a in ((1, 0, 0), (0, 1, 0), (0, 0, 1)))
+def fin_isaretleri(yon, ek):
+    G = 3.6; U_w = U_x * yon
+    red, white = flag_polys(G); o_w = fin_yeri(1.75, 0.34) - U_w * 0.75 * G - V_w * 0.5 * G
+    return [place_decal("bayrak_kirmizi_" + ek, poly_bm(red), o_w, U_w, V_w, ray_w, bf, 0.12, M_KIRMIZI, False),
+            place_decal("bayrak_beyaz_" + ek, poly_bm(white), o_w, U_w, V_w, ray_w, bf, 0.24, M_BEYAZ, False),
+            place_decal("kuyruk_no_" + ek, text_bm("TUS-A001", 2.4), fin_yeri(0.85, 0.30), U_w, V_w, ray_w, bf, 0.2, M_YAZI)]
+decals["dikey_sag"] = fin_isaretleri(-1, "sag")
+sol_yerel = fin_isaretleri(1, "sol_yerel")
+decals["dikey_sol"] = [mirror_y(d, d.name.replace("_yerel", "")) for d in sol_yerel]
 print("DECAL_ISKA", DECAL_ISKA)
 if DECAL_ISKA: FAIL.append(f"decal isini {DECAL_ISKA} noktada yuzeyi iskaladi")
 
@@ -943,7 +954,7 @@ stand = boolean(base, join("st", parts_st), 'UNION'); stand.name = "stand"
 # =====================================================================
 PARTS = [("01_govde_ust_on", uf), ("02_govde_ust_arka", ur), ("03_govde_alt_on", lf), ("04_govde_alt_arka", lr),
          ("05_kanat_sag", wing_r), ("06_kanat_sol", wing_l), ("07_dikey_kuyruk_sag", fin_r), ("08_dikey_kuyruk_sol", fin_l),
-         ("09_yatay_kuyruk_sag", stab_r), ("10_yatay_kuyruk_sol", stab_l)]
+         ("09_yatay_kuyruk_sag", stab_r), ("10_yatay_kuyruk_sol", stab_l), ("12_burun_sondasi", sonda)]
 def smooth(o, ang=35.0):
     """Renk/GLB gorunumu icin: yuzler yumusak, aci > ang olan kenarlar (chine, kapak) keskin kalir. Geometriyi degistirmez."""
     bm = bmesh.new(); bm.from_mesh(o.data)
@@ -1008,40 +1019,32 @@ for n, o in PARTS:
 dims = amax - amin
 print(f"MAKET_OLCULERI_MM boy={dims.x:.1f} aciklik={dims.y:.1f} yukseklik(teker yok)={dims.z:.1f}  (gercek/72: 281.9 x 186.1)")
 
-# ---------------- boya (yalniz renkli dosyalar): P0 duzeni ----------------
-SERIT = 0.07                      # m, gecis cizgilerinin eni (maketde 1 mm); cizgiler bir atlayarak
-def gecis_dizileri():
-    """y seridi basina: orta gri zeminin bittigi x ve acik ince cizgilerin x araliklari (m)."""
-    rnd = random.Random(7); d = {}
-    for j in range(-32, 32):
-        zemin = rnd.uniform(10.6, 12.6); ar = []
-        x = rnd.uniform(8.6, 9.6)
-        while j % 2 == 0 and abs(j) > 4 and x < 13.4:
-            boy = rnd.uniform(0.7, 1.7) * (1.0 - 0.4 * max(0.0, x - 11.0) / 2.4)
-            ar.append((x, x + boy)); x += boy + rnd.uniform(0.1, 0.28) + 0.3 * max(0.0, x - 11.5)
-        d[j] = (zemin, ar)
-    return d
-DIZI = gecis_dizileri()
-# kanat koku ustundeki kucuk krem dikdortgenler (merkez x, |y|)
-KAPAK = ((12.08, 1.55), (12.68, 1.50), (13.83, 1.62), (12.10, 2.24), (12.72, 2.25), (13.42, 2.30), (13.90, 2.24))
-def kapak_mi(c):
-    return any(abs(c.x - x) < 0.18 and abs(abs(c.y) - y) < 0.07 for x, y in KAPAK)
-def yama_mi(c):
-    """kanopi arkasindaki kirli beyaz zemin: one dogru ucu sivri."""
-    y = abs(c.y)
-    return y < 0.84 and 7.15 + 1.35 * y < c.x < 9.65 - 0.3 * y
-def burun_yani(c, n):
-    """radomun arkasinda, burnun alt yanindaki koyu yamuk."""
-    ust = 0.06 + 0.14 * (c.x - 2.2)
-    return radom_siniri(c.y, c.z) < c.x < 3.35 and c.z < ust and abs(c.y) > 0.16
+# ---------------- boya (yalniz renkli dosyalar): P1 duzeni ----------------
+# on govdedeki koyu pencereler: ustten gorunen cokgenler (x, |y|) ve alik yan yuzundeki dortgen (x, z)
+def altigen(x, y, r): return [(x + r * math.cos(math.pi / 3 * i), y + r * math.sin(math.pi / 3 * i)) for i in range(6)]
+def yatik(x, y): return [(x - 0.21, y - 0.075), (x + 0.11, y - 0.075), (x + 0.21, y + 0.075), (x - 0.11, y + 0.075)]
+PENCERE = [altigen(7.22, 0.56, 0.14), altigen(7.50, 1.37, 0.14), yatik(7.09, 1.60), yatik(7.02, 1.78)]
+ON_PENCERE = altigen(2.78, 0.0, 0.15)         # kanopi ile radom arasi, ortada
+YAN_PENCERE = [(7.02, -0.72), (7.34, -0.72), (7.34, -0.56), (7.02, -0.56)]
+def icinde(px, py, poly):
+    ic = False
+    for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+        if (y0 > py) != (y1 > py) and px < x0 + (py - y0) * (x1 - x0) / (y1 - y0): ic = not ic
+    return ic
+def nozul_uzaklik(c): return math.hypot(abs(c.y) - NZ_Y, c.z - NZ_Z)
+def disli(c):
+    """lule cevresindeki sari halkanin testere disli arka kenari."""
+    t = (math.atan2(c.z - NZ_Z, abs(c.y) - NZ_Y) * 12 / (2 * math.pi)) % 1.0
+    return 18.14 + 0.18 * abs(2 * t - 1)
 def radom_siniri(y, z):
-    t = (math.atan2(z + 0.07, y) * 8 / math.pi) % 1.0
-    return 2.20 + 0.45 * abs(2 * t - 1)
+    t = (math.atan2(z + 0.07, y) * 8 / (2 * math.pi) + 0.25) % 1.0      # cevrede 8 ucgen dis, boyu 2 mm
+    return 2.08 + 0.144 * abs(2 * t - 1)
+def chine_y(x): return 1.10 + (x - 5.2) * 0.95 / 1.1      # alik omzunun egik kenari (YC)
 def boya(o, ad, P=None):
-    """o'nun govde rengi (M_GRI) yuzlerini P0 duzenine gore ayirir.
+    """o'nun govde rengi (M_GRI) yuzlerini P1 duzenine gore ayirir.
     ad: parca adi; P: ucak ekseninden o'nun koordinatlarina donusum (sol dikey kuyruk yerelde aynali)."""
     govde, dikey = ad.startswith("govde"), ad.startswith("dikey")
-    if not (govde or dikey or ad.startswith("kanat") or ad.startswith("yatay")): return
+    if not (govde or dikey or ad.startswith("kanat") or ad.startswith("burun")): return
     bm = bmesh.new(); bm.from_mesh(o.data)
     if P is not None: bm.transform(P.inverted())
     if dikey: bm.transform(MT_INV)                 # x veter, y aciklik, z kalinlik (mm)
@@ -1063,86 +1066,140 @@ def boya(o, ad, P=None):
         if mt.name not in adlar: o.data.materials.append(mt); adlar.append(mt.name)
         return adlar.index(mt.name)
     gri = [i for i, mt in enumerate(o.data.materials) if mt == M_GRI]
-    def uygula(secim):
+    def parca_kes(sec, nokta, no):
+        fs = [f for f in bm.faces if sec(f)]
+        if not fs: return
+        geom = fs + list({e for f in fs for e in f.edges}) + list({v for f in fs for v in f.verts})
+        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=nokta, plane_no=no.normalized(), dist=1e-4)
+    def testere_kes(sec, cy, cz, sy, n, faz, x_at, r_at):
+        """x eksenli (sy*cy, cz) merkezi cevresinde zikzak sinir: her dis kenari icin tek duzlem kesimi.
+        x_at(teta) sinirin x'i, r_at(x, teta) yuzeyin yaricapi (metre)."""
+        eksen = Vector((0, m(sy * cy), m(cz)))
+        yon = lambda th: Vector((0, sy * math.cos(th), math.sin(th)))
+        def aci(f):
+            c = f.calc_center_median() - eksen
+            return math.atan2(c.z, sy * c.y) % (2 * math.pi)
+        kirik = [((k / 2 - faz) * 2 * math.pi / n) % (2 * math.pi) for k in range(2 * n)]
+        kirik.sort()
+        for th in kirik:
+            yan = Vector((0, -yon(th).z * sy, yon(th).y * sy))
+            parca_kes(lambda f, th=th: sec(f) and abs((aci(f) - th + math.pi) % (2 * math.pi) - math.pi) < math.pi / n, eksen, yan)
+        for a, b in zip(kirik, kirik[1:] + [kirik[0] + 2 * math.pi]):
+            pts = []
+            for th in (a, b):
+                x = x_at(th); pts.append(eksen + Vector((m(x), 0, 0)) + yon(th) * m(r_at(x, th)))
+            no = (pts[1] - pts[0]).cross(yon((a + b) / 2))
+            parca_kes(lambda f, a=a, b=b: sec(f) and a <= aci(f) <= b or (b > 2 * math.pi and sec(f) and aci(f) <= b - 2 * math.pi), pts[0], no)
+    def uygula(secim, hedef=None):
         bm.normal_update()
         for f in bm.faces:
-            if f.material_index not in gri: continue
+            if f.material_index not in (gri if hedef is None else hedef): continue
             mt = secim(f.calc_center_median() / S, f.normal)
             if mt: f.material_index = yuva(mt)
 
-    def burun_kes():
-        on = arasi(0, 2.1, 3.5)
-        egik(Vector((m(2.2), 0, m(0.06))), (-0.14, 0, 1), lambda c: 2.0 < c.x / S < 3.6)
-        dilim(0, m(3.35), on)
-        for y_ in (-0.16, 0.16): dilim(1, m(y_), on)
-    def kapak_kes():
-        for x, y in KAPAK:
-            for sy in (1, -1):
-                for i, d_, w in ((0, x, 0.18), (1, sy * y, 0.07)):
-                    for e_ in (-w, w):
-                        yakin = lambda f, a=arasi(0, x - 0.18, x + 0.18), b=arasi(1, sy * y - 0.07, sy * y + 0.07): a(f) and b(f)
-                        dilim(i, m(d_ + e_), yakin)
-    if govde and "ust" in ad:
-        burun_kes(); kapak_kes()
-        for y_ in (-0.84, 0.84): dilim(1, m(y_), arasi(0, 7.1, 9.7))
+    def kutu(x0, x1, y0, y1):
+        """plan gorunusunde dikdortgen sinirlarini yuzlere keser."""
+        sec = lambda f, a=arasi(0, x0, x1), b=arasi(1, y0, y1): a(f) and b(f)
+        for i, d_ in ((0, x0), (0, x1), (1, y0), (1, y1)): dilim(i, m(d_), sec)
+    if govde:
+        ust = "ust" in ad
+        for d_ in (1.98, 2.3): dilim(0, m(d_), arasi(0, 1.9, 2.4))
+        bm.normal_update(); agac = BVHTree.FromBMesh(bm)
+        def burun_r(x, th):
+            h = agac.ray_cast(Vector((m(x), 0, m(-0.07))), Vector((0, math.cos(th), math.sin(th))))
+            return h[3] / S if h[0] is not None else 0.3
+        testere_kes(arasi(0, 1.98, 2.3), 0.0, -0.07, 1, 8, 0.25, lambda th: radom_siniri(math.cos(th), -0.07 + math.sin(th)), burun_r)
+        for sy in (1, -1):    # omuz kenarindaki sari serit ve alik dudagi
+            egik(Vector((m(5.4), sy * m(chine_y(5.4) - 0.17), 0)), (-0.95, 1.1 * sy, 0), lambda c, sy=sy: 5.3 < c.x / S < 6.5 and sy * c.y / S > 0.7)
+            for d_ in (5.4, 6.35): dilim(0, m(d_), arasi(1, sy * 1.6 - 0.8, sy * 1.6 + 0.8))
+            for d_ in (0.0, 0.3):
+                egik(Vector((m(x_face(0) + d_), 0, 0)), (1, 0, 0.3), lambda c, sy=sy: 6.0 < c.x / S < 7.2 and sy * c.y / S > 0.6 and c.z / S < -0.08)
+        def cokgen(poly, i, j, sec=lambda f: True):
+            """cokgenin kenarlarini (i, j eksenlerinde) yuzlere keser."""
+            a_, b_ = [q[0] for q in poly], [q[1] for q in poly]
+            ic = lambda f, u=arasi(i, min(a_) - 0.05, max(a_) + 0.05), v=arasi(j, min(b_) - 0.05, max(b_) + 0.05): u(f) and v(f) and sec(f)
+            bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if ic(f)])     # ic bukey n-genlerde merkez testi sasiyor
+            for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+                p0 = Vector((0, 0, 0)); p0[i], p0[j] = m(x0), m(y0)
+                no = Vector((0, 0, 0)); no[i], no[j] = y1 - y0, x0 - x1
+                fs = [f for f in bm.faces if ic(f)]
+                if not fs: return
+                geom = fs + list({e for f in fs for e in f.edges}) + list({v for f in fs for v in f.verts})
+                bmesh.ops.bisect_plane(bm, geom=geom, plane_co=p0, plane_no=no.normalized(), dist=1e-4)
+        ustte = lambda f: f.calc_center_median().z > m(0.0)
+        for d_ in (17.85, 18.45): dilim(0, m(d_), arasi(0, 17.7, 18.6))
         for sy in (1, -1):
-            egik(Vector((m(7.15), 0, 0)), (1, -1.35 * sy, 0), lambda c, sy=sy: 7.0 < c.x / S < 8.7 and -0.05 < sy * c.y / S < 0.95)
-            egik(Vector((m(9.65), 0, 0)), (1, 0.3 * sy, 0), lambda c, sy=sy: 9.2 < c.x / S < 9.9 and -0.05 < sy * c.y / S < 0.95)
-        for k in range(48): dilim(0, m(2.20 + 0.01 * k), arasi(0, 2.15, 2.7))
-        for e_ in (1, 2):
-            for k in range(-30, 31): dilim(e_, m(k * 0.03), arasi(e_, 2.15, 2.7))
-        for k in range(-32, 33): dilim(1, m(k * SERIT), arasi(0, 7.6, 14.0))
-        for k in range(66): dilim(0, m(7.8 + 0.08 * k), arasi(0, 7.6, 14.0))
-        def ust_boya(c, n):
-            if burun_yani(c, n): return M_ALT_KOYU
-            if c.x <= radom_siniri(c.y, c.z): return M_RADOM
-            if yama_mi(c): return M_ACIK
-            if kapak_mi(c): return M_KREM
-            zemin, ar = DIZI[max(-32, min(31, math.floor(c.y / SERIT)))]
-            iz = any(a <= c.x < b for a, b in ar)
-            if c.x < zemin: return None if iz else M_ON
-            if iz: return M_RADOM
-        uygula(ust_boya)
-    elif govde:                                    # alt yari: radom, burun yani ve hava aligi dis yanlari
-        burun_kes()
-        for k in range(48): dilim(0, m(2.20 + 0.01 * k), arasi(0, 2.15, 2.7))
-        for x_ in (6.3, 9.6): dilim(0, m(x_), lambda f: True)
-        for y_ in (-0.8, 0.8): dilim(1, m(y_), arasi(0, 6.3, 9.6))
-        def alt_boya(c, n):
-            if burun_yani(c, n): return M_ALT_KOYU
-            if c.x <= radom_siniri(c.y, c.z): return M_RADOM
-            if 6.3 < c.x < 9.6 and abs(c.y) > 0.8 and abs(n.z) < 0.8: return M_ALT_KOYU
-        uygula(alt_boya)
-        alik = [i for i, mt in enumerate(o.data.materials) if mt == M_ALIK]
-        for f in bm.faces:                         # disa bakan ic duvar kahverengimsi yama gibi duruyordu
-            c = f.calc_center_median() / S
-            if f.material_index in alik and 5.9 < c.x < 6.6 and f.normal.y * c.y > 0.9 * abs(c.y): f.material_index = yuva(M_ALT_KOYU)
-    elif ad.startswith("kanat"):                   # firar kenarindaki hareketli yuzeyler: mentese cizgisinin gerisi
-        kapak_kes()
-        for sy in (1, -1):
-            for y in (2.3, 4.3, 6.1): dilim(1, m(sy * y), lambda f: True)
-            for y0, y1, off in ((2.3, 4.3, 0.85), (4.3, 6.1, 0.7)):
-                egik(Vector((m(w_te(y0) - off), m(sy * y0), 0)), (1, sy * T5, 0),
-                     lambda c, sy=sy, y0=y0, y1=y1: y0 < sy * c.y / S < y1)
-        def kanat_boya(c, n):
+            yakin = lambda f, sy=sy: arasi(0, 17.85, 18.45)(f) and any(sy * v.co.y > 0 and nozul_uzaklik(v.co / S) < 1.0 for v in f.verts)
+            for k in range(24):       # halkanin dis siniri: yaricapi 0.70 olan cembere teget duzlemler
+                th = 2 * math.pi * (k + 0.5) / 24
+                d_ = Vector((0, sy * math.cos(th), math.sin(th)))
+                parca_kes(yakin, Vector((0, m(sy * NZ_Y), m(NZ_Z))) + d_ * m(0.70), d_)
+            testere_kes(yakin, NZ_Y, NZ_Z, sy, 12, 0.0, lambda th, sy=sy: disli(Vector((0, sy * (NZ_Y + math.cos(th)), NZ_Z + math.sin(th)))), lambda x, th: 0.66)
+        if ust:
+            for poly in PENCERE:
+                for sy in (1, -1): cokgen([(x, sy * y) for x, y in poly], 0, 1, ustte)
+            cokgen(ON_PENCERE, 0, 1, ustte)
+            for sy in (1, -1): kutu(15.1, 15.8, sy * 0.28 - 0.18, sy * 0.28 + 0.18)
+            kutu(16.5, 18.1, -0.28, 0.28)
+        else:
+            cokgen(YAN_PENCERE, 0, 2)
+            for y_ in (-1.5, 1.5): dilim(1, m(y_), arasi(0, 17.2, 18.2))
+            for d_ in (17.3, 18.0): dilim(0, m(d_), arasi(1, -1.5, 1.5))
+        def lule_onu(c): return nozul_uzaklik(c) < 0.70 and 0.47 < abs(c.y) < 1.40     # orta koni ve kirisler haric
+        def halka(c): return lule_onu(c) and 17.85 < c.x < disli(c)
+        def govde_boya(c, n):
             y = abs(c.y)
-            if 2.3 < y < 6.1 and c.x > w_te(y) - (0.85 if y < 4.3 else 0.7): return M_KREM
-            if kapak_mi(c): return M_KREM
-        uygula(kanat_boya)
-    elif ad.startswith("yatay"):
+            if c.x <= radom_siniri(c.y, c.z): return M_RADOM
+            if 5.4 < c.x < 6.35 and y > chine_y(c.x) - 0.17 and -0.1 <= c.z < 0.35: return M_SARI
+            if 0.6 < y and c.z < -0.08 and -0.02 < c.x - x_face(c.z) < 0.3: return M_SARI
+            if halka(c): return M_SARI
+            if lule_onu(c) and disli(c) <= c.x < 18.46: return M_NOZUL
+            if c.z > 0 and icinde(c.x, c.y, ON_PENCERE): return M_KOYU
+            if ust:
+                if c.z > 0 and any(icinde(c.x, y, poly) for poly in PENCERE): return M_KOYU
+                if 15.1 < c.x < 15.8 and 0.1 < y < 0.46: return M_SARI
+                if 16.5 < c.x < 18.1 and y < 0.28 and c.z > 0: return M_SARI
+            else:
+                if y > 1.0 and icinde(c.x, c.z, YAN_PENCERE): return M_KOYU
+                if 17.3 < c.x < 18.0 and y < 1.5: return M_ALTGRI
+        uygula(govde_boya)
+        nozul = [i for i, mt in enumerate(o.data.materials) if mt == M_NOZUL]
+        if nozul:
+            for d_ in (19.12,): dilim(0, m(d_), arasi(0, 19.0, 19.3))
+            uygula(lambda c, n: M_NOZUL_AGIZ if c.x > 19.12 else None, nozul)
+    elif ad.startswith("burun"):                   # burun ucu radom renginde, cubuk acik
+        for d_ in (0.0, 0.41): dilim(0, m(d_), lambda f: True)
+        uygula(lambda c, n: M_RADOM if 0.0 < c.x < 0.41 else None)
+    elif ad.startswith("kanat"):                   # gri-bej orta kutu (cizgilerin arasi) ve kokte astar lekesi
         for sy in (1, -1):
-            dilim(1, m(sy * 2.6), lambda f: True)
-        uygula(lambda c, n: M_YESIL if abs(c.y) < 2.6 else M_KREM)
-    else:                                          # dikey: dis yuz koyu, ic yuzde arkadaki acik panel
-        def hat(v): return v_le(v) + 0.42 * (v_te(v) - v_le(v))
-        egik(Vector((m(hat(0)), 0, 0)), (1, -(hat(1) - hat(0)), 0))
-        for v_ in (0.35, FIN_H - 0.2): dilim(1, m(v_), lambda f: True)
-        dk = yuva(M_DIKEY)
+            yan = lambda c, sy=sy: sy * c.y > 0
+            def cizgi(p0, p1, sec):                # (x, y) metre cinsinden iki noktadan gecen dik duzlem
+                egik(Vector((m(p0[0]), m(sy * p0[1]), 0)), (sy * (p1[1] - p0[1]), -(p1[0] - p0[0]), 0), sec)
+            cizgi((w_le(2.4) + 0.55, 2.4), (w_le(6.2) + 0.55, 6.2), yan)
+            cizgi((w_te(2.3) - 0.85, 2.3), (w_te(4.3) - 0.85, 4.3), yan)
+            cizgi((w_te(4.3) - 0.7, 4.3), (w_te(6.1) - 0.7, 6.1), yan)
+            for d_ in (2.4, 4.3, 6.2): dilim(1, m(sy * d_), lambda f: True)
+        uygula(lambda c, n: M_KUTU if n.z > 0.2 and 2.4 < abs(c.y) < 6.2 and w_le(abs(c.y)) + 0.55 < c.x < w_te(abs(c.y)) - (0.85 if abs(c.y) < 4.3 else 0.7) else None)
+        for sy in (1, -1):
+            kutu(w_le(2.2), w_le(2.2) + 0.45, sy * 2.2, sy * 2.42)
+        uygula(lambda c, n: M_SARI if abs(c.y) < 2.42 and c.x < w_le(2.2) + 0.45 else None)
+    elif dikey:                                    # koyu uc paneli, dumen seridi, alt kenar cizgisi (iki yuz)
+        def dumen(v, d=0.0): return v_le(v) + DUMEN * (v_te(v) - v_le(v)) + d
+        egim = dumen(1) - dumen(0)
+        for d_ in (-0.08, 0.0, 0.11): egik(Vector((m(dumen(0, d_)), 0, 0)), (1, -egim, 0))
+        egik(Vector((m(v_le(0) + 0.07), 0, 0)), (1, -T_LE, 0))
+        for v_ in (0.10, 0.17, FIN_H - 0.62, FIN_H - 0.36): dilim(1, m(v_), lambda f: True)
+        sari, koyu = yuva(M_SARI), yuva(M_KOYU)
         for f in bm.faces:
             if f.material_index not in gri: continue
-            c = f.calc_center_median()
-            ic = c.z > 0.45 and 0.35 < c.y / S < FIN_H - 0.2 and c.x / S > hat(c.y / S)
-            f.material_index = yuva(M_KREM) if ic else dk
+            c = f.calc_center_median() / S
+            d, on = c.x - dumen(c.y), c.x - v_le(c.y)
+            if c.y > FIN_H - 0.36 and d < -0.08: f.material_index = koyu
+            elif c.y > 0.1 and -0.08 < d < 0.0: f.material_index = sari
+            elif c.y > 0.1 and 0.0 < d < 0.11: f.material_index = koyu
+            elif FIN_H - 0.62 < c.y < FIN_H - 0.36 and on < 0.22: f.material_index = sari
+            elif on < 0.07: f.material_index = sari
+            elif 0.10 < c.y < 0.17: f.material_index = sari
     if dikey: bm.transform(MT)
     if P is not None: bm.transform(P)
     bm.to_mesh(o.data); bm.free()
@@ -1193,10 +1250,10 @@ for fname, o in PARTS:
     if nm.startswith("govde_alt"): export_part(fname, o, dec, FLIP)
     elif nm == "dikey_sag": export_part(fname, o, dec, MT_INV)
     elif nm == "dikey_sol":  # sol, sag tarafta kurulan halinin aynasi (yerel duzlemde)
-        export_part(fname, fin_l_yerel, decals["dikey_sag"], MT_INV, mirror_local=True)
+        export_part(fname, fin_l_yerel, sol_yerel, MT_INV, mirror_local=True)
     else: export_part(fname, o, dec)
 export_part("11_stand", stand)
-remove(fin_l_yerel)      # yalniz STL icin gerekliydi, sahnede kalmasin
+remove(fin_l_yerel, *sol_yerel)      # yalniz STL icin gerekliydi, sahnede kalmasin
 
 # =====================================================================
 # 8) SAHNE: montajli ucak standda, render, Blender gorunumu
@@ -1266,7 +1323,7 @@ shot("render_yakin_1.png", burun + Vector((-110, -150, 62)), burun, lens=60)
 # parcalar, baski yonunde yan yana
 assy.hide_render = True
 for o in [d for l in decals.values() for d in l] + [o for _, o in PARTS]: o.hide_render = True
-for q, (px, py) in zip(TABLA, [(-215, 95), (-55, 95), (150, 95), (-205, 5), (-90, -5), (15, -5), (110, 0), (185, 0), (-200, -85), (-125, -85), (40, -130)]):
+for q, (px, py) in zip(TABLA, [(-215, 95), (-55, 95), (150, 95), (-205, 5), (-90, -5), (15, -5), (110, 0), (185, 0), (-200, -85), (-125, -85), (185, -60), (40, -130)]):
     q.hide_viewport = False; q.hide_render = False; q.location = (px, py, 0)
 shot("render_parcalar.png", (0, -420, 520), (0, -20, 0), lens=50)
 remove(*TABLA)
