@@ -27,8 +27,8 @@ Script her çalıştığında `renksiz_STL/`, `renkli_OBJ/` ve `renkli_GLB/` kla
 | Üstten köşeli hava alığı omuzları | P0 ve P1 (hangarda üstten kare) |
 | İki kenarı da geriye yatık dikey kuyruk (hücum 37°, firar 16°, uç veteri kökün %58'i, 26° dışa yatık) | P0 ve P1 yan kareleri |
 | Burun altındaki Toygun EO kapağı, kanopi önündeki Karat IRST, büyük alıklar | P1 |
-| Boya: koyu ön gövde, açık arka gövde ve yüzeyler, uçuş yönünde uzanan dikdörtgenli geçiş, testere dişli açık radom | P0 |
-| Kanopi arkasında üst yanda KAAN yazısı (düz kalın yazı, logo kopyalanmadı), dikey kuyrukta bayrak | P0 |
+| Boya: açık mavi-gri gövde ve kanat, orta gri ön gövde, geriye uzanan ince çizgili geçiş, koyu alık yanları ve dikey kuyruklar, krem yatay kuyruklar ve firar kenarı yüzeyleri, yeşilimsi kuyruk kökü; renkler fotoğraftan göz kararıyla | P0 |
+| Kanopi arkasında üst yanda KAAN yazısı (düz kalın yazı, logo kopyalanmadı), dikey kuyrukta bayrak ve altında yeşil-beyaz işaret | P0 |
 
 - Kanat üstünde milliyet işareti yok; bakılan üstten karelerde de yok. Kuyruktaki şirket logosu konmadı.
 - Ayrıca: ikiz F110 lülesi (petal ve halka çizgileri, kademeli delik, flameholder, türbin hub'ı), kesik kanat ve kuyruk uçları, 0,5 mm kumanda yüzeyi çizgileri, 0,6 × 0,4 mm panel çizgileri, kapalı silah bölmesi ve iniş takımı kapakları, iki pitot, bıçak antenler. Hava alığı cebi 13 mm derin (kontrol: en az 3 mm).

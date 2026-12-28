@@ -46,13 +46,20 @@ def mat(name, rgb, metal=0.0, rough=0.5):
     if b:
         b.inputs["Base Color"].default_value = (*rgb, 1); b.inputs["Metallic"].default_value = metal; b.inputs["Roughness"].default_value = rough
     return mt
-M_GRI = mat("Govde_acik_gri", (0.44, 0.47, 0.50), 0.1, 0.55)  # P0 boyasi: arka govde ve yuzeyler
-M_KOYU = mat("Govde_koyu_gri", (0.17, 0.19, 0.215), 0.1, 0.55)  # P0 on govde
+# P0 boyasi, ucus fotograflarindan goz karariyla (sicak, puslu isik dusulerek)
+M_GRI = mat("Govde_acik_gri", (0.48, 0.56, 0.64), 0.1, 0.55)       # arka govde ve kanat: acik mavi-gri
+M_ON = mat("Govde_orta_gri", (0.28, 0.335, 0.39), 0.1, 0.55)       # on govde ve gecis cizgileri
+M_ALT_KOYU = mat("Alik_yani_koyu_gri", (0.12, 0.145, 0.175), 0.1, 0.55)
+M_RADOM = mat("Radom_acik", (0.66, 0.71, 0.76), 0.1, 0.5)
+M_DIKEY = mat("Dikey_kuyruk_gri", (0.30, 0.37, 0.44), 0.1, 0.55)
+M_KREM = mat("Krem_yuzey", (0.93, 0.83, 0.67), 0.0, 0.6)           # boyasiz gorunen hareketli yuzeyler
+M_YESIL = mat("Yesil_astar", (0.10, 0.21, 0.165), 0.0, 0.6)        # yatay kuyruk kokundeki serit
+M_ISARET = mat("Isaret_yesili", (0.01, 0.42, 0.13), 0.0, 0.5)
 M_PANEL = mat("Panel_cizgisi", (0.07, 0.075, 0.085), 0.1, 0.6)
 M_KANOPI = mat("Kanopi_koyu_mavi_gri", (0.025, 0.036, 0.051), 0.4, 0.12)   # #2c3540
 M_SENSOR = mat("Sensor_cami", (0.025, 0.03, 0.035), 0.3, 0.12)
 M_ALIK = mat("Hava_aligi_ic", (0.04, 0.042, 0.045), 0.0, 0.8)
-M_NOZUL = mat("Nozul", (0.10, 0.095, 0.09), 0.85, 0.4)
+M_NOZUL = mat("Nozul", (0.17, 0.15, 0.13), 0.85, 0.4)
 M_NOZUL_IC = mat("Nozul_ic", (0.015, 0.015, 0.015), 0.3, 0.7)
 M_KIRMIZI = mat("Bayrak_kirmizi", (0.77, 0.004, 0.01), 0.0, 0.5)   # #E30A17
 M_BEYAZ = mat("Beyaz", (0.90, 0.90, 0.90), 0.0, 0.5)
@@ -846,11 +853,21 @@ fl_r = place_decal("bayrak_kirmizi_sag", poly_bm(red), o_w, U_w, V_w, ray_w, bf,
 fl_w = place_decal("bayrak_beyaz_sag", poly_bm(white), o_w, U_w, V_w, ray_w, bf, 0.12, M_BEYAZ, False)
 decals["dikey_sag"] = [fl_r, fl_w]
 decals["dikey_sol"] = [mirror_y(fl_r, "bayrak_kirmizi_sol"), mirror_y(fl_w, "bayrak_beyaz_sol")]
+# bayragin altindaki yesil-beyaz ucus testi isareti
+ix, iv = m(18.15) + 0.6, m(2.12) - G / 2 - 2.8
+def isaret(name, noktalar, off, mt):
+    return place_decal(name, poly_bm([[(x - fo.x, y - fo.y) for x, y in noktalar]]), o_w, U_w, V_w, ray_w, bf, off, mt, False)
+ye = isaret("isaret_yesil_sag", [(ix - 2.3, iv - 1.7), (ix + 1.0, iv - 1.7), (ix + 2.3, iv + 1.7), (ix - 1.0, iv + 1.7)], 0.06, M_ISARET)
+be = isaret("isaret_beyaz_sag", [(ix - 0.9, iv - 1.2), (ix - 0.15, iv - 1.2), (ix + 0.9, iv + 1.2), (ix + 0.15, iv + 1.2)], 0.12, M_BEYAZ)
+decals["dikey_sag"] += [ye, be]
+decals["dikey_sol"] += [mirror_y(ye, "isaret_yesil_sol"), mirror_y(be, "isaret_beyaz_sol")]
 bu = bvh_of(uf); kd = []
-for s_ in (1, -1):   # KAAN yazisi: kanopinin hemen arkasinda, ust yan egimli yuzde (harf yuksekligi 4.5 mm)
+for s_ in (1, -1):   # KAAN yazisi: kanopinin hemen arkasinda, ust yan egimli yuzde (harf yuksekligi 7 mm)
     nrm = Vector((0, 0.57 * s_, 0.82))
-    org = V(7.2, s_ * 1.32, 0.46) + nrm * m(1.0)
-    kd.append(place_decal("kaan_yazi_" + ("sag" if s_ > 0 else "sol"), text_bm("KAAN", 4.5), org, (-s_, 0, 0), (0, -0.82 * s_, 0.57), -nrm, bu, 0.08, M_YAZI))
+    org = V(7.3, s_ * 1.34, 0.45) + nrm * m(1.0)
+    yazi = text_bm("KAAN", 7.0)
+    bmesh.ops.subdivide_edges(yazi, edges=yazi.edges[:], cuts=4, use_grid_fill=True)   # buyuk harf yuzeye otursun
+    kd.append(place_decal("kaan_yazi_" + ("sag" if s_ > 0 else "sol"), yazi, org, (-s_, 0, 0), (0, -0.82 * s_, 0.57), -nrm, bu, 0.16, M_YAZI))
 decals["govde_ust_on"] = kd
 print("DECAL_ISKA", DECAL_ISKA)
 if DECAL_ISKA: FAIL.append(f"decal isini {DECAL_ISKA} noktada yuzeyi iskaladi")
@@ -976,51 +993,111 @@ dims = amax - amin
 print(f"MAKET_OLCULERI_MM boy={dims.x:.1f} aciklik={dims.y:.1f} yukseklik(teker yok)={dims.z:.1f}  (gercek/72: 281.9 x 186.1)")
 
 # ---------------- boya (yalniz renkli dosyalar): P0 duzeni ----------------
+SERIT = 0.07                      # m, gecis cizgilerinin eni (maketde 1 mm); cizgiler bir atlayarak
 def gecis_dizileri():
-    """her y seridi icin koyu kalan x araliklari (m): on govde tam, arkasinda ucus yonunde uzanan dikdortgenler."""
+    """her y seridi icin orta gri kalan x araliklari (m): on govde tam, arkasinda seyrelen ince cizgiler."""
     rnd = random.Random(7); d = {}
-    for j in range(-20, 20):
-        son = rnd.uniform(8.6, 10.4); ar = [(0.0, son)]
-        while son < 12.6:
-            bas = son + rnd.uniform(0.15, 0.55); son = bas + rnd.uniform(0.25, 0.8)
+    for j in range(-32, 32):
+        son = rnd.uniform(7.9, 9.4); ar = [(0.0, son)]
+        while j % 2 == 0 and son < 12.8:
+            t = max(0.0, son - 8.0) / 5.0
+            bas = son + rnd.uniform(0.12, 0.3) + 0.35 * t
+            son = bas + rnd.uniform(0.45, 1.3) * (1.0 - 0.55 * min(t, 1.0))
             ar.append((bas, son))
         d[j] = ar
     return d
-SERIT = 0.12                      # m
 DIZI = gecis_dizileri()
 def radom_siniri(y, z):
     t = (math.atan2(z + 0.07, y) * 8 / math.pi) % 1.0
     return 2.20 + 0.45 * abs(2 * t - 1)
-def boya(o, M=None):
-    """o'nun govde rengi yuzlerini P0 duzeninde ikiye ayirir; M: o'nun ucak eksenine gore konumu."""
+def boya(o, ad, P=None):
+    """o'nun govde rengi (M_GRI) yuzlerini P0 duzenine gore ayirir.
+    ad: parca adi; P: ucak ekseninden o'nun koordinatlarina donusum (sol dikey kuyruk yerelde aynali)."""
+    govde, dikey = ad.startswith("govde"), ad.startswith("dikey")
+    if not (govde or dikey or ad.startswith("kanat") or ad.startswith("yatay")): return
     bm = bmesh.new(); bm.from_mesh(o.data)
-    if M is not None: bm.transform(M.inverted())
-    def kes(eksen, deger, alt, ust, i):
-        fs = [f for f in bm.faces if min(v.co[i] for v in f.verts) < m(ust) and max(v.co[i] for v in f.verts) > m(alt)]
+    if P is not None: bm.transform(P.inverted())
+    if dikey: bm.transform(MT_INV)                 # x veter, y aciklik, z kalinlik (mm)
+    def dilim(i, deger, sec):
+        fs = [f for f in bm.faces if sec(f)]
         if not fs: return
         geom = fs + list({e for f in fs for e in f.edges}) + list({v for f in fs for v in f.verts})
-        nrm = Vector((0, 0, 0)); nrm[eksen] = 1
-        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=nrm * m(deger), plane_no=nrm, dist=1e-4)
-    for k in range(48): kes(0, 2.20 + 0.01 * k, 2.15, 2.7, 0)
-    for e_ in (1, 2):
-        for k in range(-30, 31): kes(e_, k * 0.03, 2.15, 2.7, 0)
-    for k in range(-20, 21): kes(1, k * SERIT, 8.4, 13.6, 0)
-    for k in range(52): kes(0, 8.5 + 0.1 * k, 8.4, 13.6, 0)
-    koyu = len(o.data.materials); o.data.materials.append(M_KOYU)
+        no = Vector((0, 0, 0)); no[i] = 1
+        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=no * deger, plane_no=no, dist=1e-4)
+    def egik(nokta, no, sec=lambda c: True):
+        fs = [f for f in bm.faces if sec(f.calc_center_median())]
+        if not fs: return
+        geom = fs + list({e for f in fs for e in f.edges}) + list({v for f in fs for v in f.verts})
+        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=nokta, plane_no=Vector(no).normalized(), dist=1e-4)
+    def arasi(i, alt, ust):
+        return lambda f: min(v.co[i] for v in f.verts) < m(ust) and max(v.co[i] for v in f.verts) > m(alt)
+    def yuva(mt):
+        adlar = [x.name for x in o.data.materials]
+        if mt.name not in adlar: o.data.materials.append(mt); adlar.append(mt.name)
+        return adlar.index(mt.name)
     gri = [i for i, mt in enumerate(o.data.materials) if mt == M_GRI]
-    for f in bm.faces:
-        if f.material_index not in gri: continue
-        c = f.calc_center_median() / S
-        dizi = DIZI[max(-20, min(19, math.floor(c.y / SERIT)))]
-        if c.x > radom_siniri(c.y, c.z) and any(a <= c.x < b for a, b in dizi): f.material_index = koyu
-    if M is not None: bm.transform(M)
+    def uygula(secim):
+        bm.normal_update()
+        for f in bm.faces:
+            if f.material_index not in gri: continue
+            mt = secim(f.calc_center_median() / S, f.normal)
+            if mt: f.material_index = yuva(mt)
+
+    if govde and "ust" in ad:
+        for k in range(48): dilim(0, m(2.20 + 0.01 * k), arasi(0, 2.15, 2.7))
+        for e_ in (1, 2):
+            for k in range(-30, 31): dilim(e_, m(k * 0.03), arasi(e_, 2.15, 2.7))
+        for k in range(-32, 33): dilim(1, m(k * SERIT), arasi(0, 7.6, 14.0))
+        for k in range(66): dilim(0, m(7.8 + 0.08 * k), arasi(0, 7.6, 14.0))
+        def ust_boya(c, n):
+            if c.x <= radom_siniri(c.y, c.z): return M_RADOM
+            dizi = DIZI[max(-32, min(31, math.floor(c.y / SERIT)))]
+            if any(a <= c.x < b for a, b in dizi): return M_ON
+        uygula(ust_boya)
+    elif govde:                                    # alt yari: radom ve hava aligi dis yanlari
+        for k in range(48): dilim(0, m(2.20 + 0.01 * k), arasi(0, 2.15, 2.7))
+        for x_ in (6.3, 9.2): dilim(0, m(x_), lambda f: True)
+        for y_ in (-0.8, 0.8): dilim(1, m(y_), arasi(0, 6.3, 9.2))
+        def alt_boya(c, n):
+            if c.x <= radom_siniri(c.y, c.z): return M_RADOM
+            if 6.3 < c.x < 9.2 and abs(c.y) > 0.8 and abs(n.z) < 0.8: return M_ALT_KOYU
+        uygula(alt_boya)
+        alik = [i for i, mt in enumerate(o.data.materials) if mt == M_ALIK]
+        for f in bm.faces:                         # disa bakan ic duvar kahverengimsi yama gibi duruyordu
+            c = f.calc_center_median() / S
+            if f.material_index in alik and 5.9 < c.x < 6.6 and f.normal.y * c.y > 0.9 * abs(c.y): f.material_index = yuva(M_ALT_KOYU)
+    elif ad.startswith("kanat"):                   # firar kenarindaki hareketli yuzeyler: mentese cizgisinin gerisi
+        for sy in (1, -1):
+            for y in (2.3, 4.3, 6.1): dilim(1, m(sy * y), lambda f: True)
+            for y0, y1, off in ((2.3, 4.3, 0.85), (4.3, 6.1, 0.7)):
+                egik(Vector((m(w_te(y0) - off), m(sy * y0), 0)), (1, sy * T5, 0),
+                     lambda c, sy=sy, y0=y0, y1=y1: y0 < sy * c.y / S < y1)
+        def kanat_boya(c, n):
+            y = abs(c.y)
+            if 2.3 < y < 6.1 and c.x > w_te(y) - (0.85 if y < 4.3 else 0.7): return M_KREM
+        uygula(kanat_boya)
+    elif ad.startswith("yatay"):
+        for sy in (1, -1): dilim(1, m(sy * 2.35), lambda f: True)
+        uygula(lambda c, n: M_KREM if abs(c.y) > 2.35 else M_YESIL)
+    else:                                          # dikey: dis yuz koyu, ic yuzde arkadaki acik panel
+        def hat(v): return v_le(v) + 0.42 * (v_te(v) - v_le(v))
+        egik(Vector((m(hat(0)), 0, 0)), (1, -(hat(1) - hat(0)), 0))
+        for v_ in (0.35, FIN_H - 0.2): dilim(1, m(v_), lambda f: True)
+        dk = yuva(M_DIKEY)
+        for f in bm.faces:
+            if f.material_index not in gri: continue
+            c = f.calc_center_median()
+            ic = c.z > 0.45 and 0.35 < c.y / S < FIN_H - 0.2 and c.x / S > hat(c.y / S)
+            f.material_index = yuva(M_KREM) if ic else dk
+    if dikey: bm.transform(MT)
+    if P is not None: bm.transform(P)
     bm.to_mesh(o.data); bm.free()
 
 # =====================================================================
 # 7) DISA AKTARMA (baski yonunde, duz yuz tablada)
 # =====================================================================
 FLIP = Matrix.Rotation(math.pi, 4, 'X')
-def export_part(fname, o, extra=(), M=None, mirror_local=False, boyali=True):
+def export_part(fname, o, extra=(), M=None, mirror_local=False):
     t = copy_obj(o, "exp", M)
     ex = [copy_obj(e, e.name, M) for e in extra]
     if mirror_local:
@@ -1028,7 +1105,7 @@ def export_part(fname, o, extra=(), M=None, mirror_local=False, boyali=True):
             q.data.transform(Matrix.Scale(-1, 4, (0, 1, 0)))
             bm = bmesh.new(); bm.from_mesh(q.data); bmesh.ops.reverse_faces(bm, faces=bm.faces); bm.to_mesh(q.data); bm.free()
     a0, a1 = bbox(t); c = Vector(((a0.x + a1.x) / 2, (a0.y + a1.y) / 2, a0.z))
-    boyali = Matrix.Translation(-c) @ (M if M is not None else Matrix.Identity(4)) if boyali and fname.startswith("0") and "govde" in fname else None
+    P = Matrix.Translation(-c) @ (Matrix.Scale(-1, 4, (0, 1, 0)) if mirror_local else Matrix.Identity(4)) @ (M if M is not None else Matrix.Identity(4))
     for q in [t] + ex: q.data.transform(Matrix.Translation(-c))
     bm = bmesh.new(); bm.from_mesh(t.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
@@ -1049,7 +1126,7 @@ def export_part(fname, o, extra=(), M=None, mirror_local=False, boyali=True):
     for q in bpy.context.view_layer.objects: q.select_set(False)
     t.select_set(True); bpy.context.view_layer.objects.active = t
     bpy.ops.wm.stl_export(filepath=os.path.join(STL_DIR, fname + ".stl"), export_selected_objects=True)
-    if boyali: boya(t, boyali)
+    boya(t, o.name, P)
     for q in ex: q.select_set(True)
     bpy.ops.wm.obj_export(filepath=os.path.join(RENK_DIR, fname + ".obj"), export_selected_objects=True, export_materials=True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(GLB_DIR, fname + ".glb"), export_format='GLB', use_selection=True)
@@ -1071,7 +1148,7 @@ remove(fin_l_yerel)      # yalniz STL icin gerekliydi, sahnede kalmasin
 # 8) SAHNE: montajli ucak standda, render, Blender gorunumu
 # =====================================================================
 for n, o in PARTS:
-    if "govde" in n: boya(o)
+    boya(o, o.name, Matrix.Scale(-1, 4, (0, 1, 0)) if o.name == "dikey_sol" else None)
 assy = bpy.data.objects.new("KAAN", None); link(assy)
 for n, o in PARTS: o.parent = assy
 for lst in decals.values():
@@ -1087,6 +1164,22 @@ sh.show_specular_highlight = True; sh.show_shadows = False
 sc.view_settings.view_transform = 'Standard'
 cam = link(bpy.data.objects.new("Kamera", bpy.data.cameras.new("Kamera"))); sc.camera = cam
 cam.data.clip_start, cam.data.clip_end = 0.5, 20000
+DOLGU = 0.5       # dolgu isigi payi: golgeli render ile duz renk render'inin dogrusal karisimi
+def dolgulu_render(yol):
+    """Workbench'te ek lamba yok; golgede kalan yuzeyler (krem, dikey kuyruk) kendi renginde okunsun diye iki gecis."""
+    import numpy as np
+    gecis = []
+    for isik in ('STUDIO', 'FLAT'):
+        sh.light = isik; sc.render.filepath = yol; bpy.ops.render.render(write_still=True)
+        im = bpy.data.images.load(yol); a = np.empty(len(im.pixels), dtype=np.float32); im.pixels.foreach_get(a)
+        a = a.reshape(-1, 4); a[:, :3] = np.where(a[:, :3] <= 0.04045, a[:, :3] / 12.92, ((a[:, :3] + 0.055) / 1.055) ** 2.4)
+        gecis.append((im, a))
+    sh.light = 'STUDIO'
+    (im, a), (im2, b) = gecis
+    c = a + (b - a) * DOLGU; r = np.clip(c[:, :3], 0, 1)
+    c[:, :3] = np.where(r <= 0.0031308, r * 12.92, 1.055 * r ** (1 / 2.4) - 0.055); c[:, 3] = a[:, 3]
+    im.pixels.foreach_set(c.astype(np.float32).ravel()); im.filepath_raw = yol; im.file_format = 'PNG'; im.save()
+    bpy.data.images.remove(im); bpy.data.images.remove(im2)
 def shot(fname, loc, target, lens=60, ortho=None, res=(1600, 1100)):
     sc.render.resolution_x, sc.render.resolution_y = res
     sh.use_world_space_lighting = fname not in ("render_alt.png", "render_on.png", "render_stand_on.png")   # bu uc bakista isik kamerayla gelir
@@ -1099,7 +1192,7 @@ def shot(fname, loc, target, lens=60, ortho=None, res=(1600, 1100)):
         yer, _ = cam.camera_fit_coords(bpy.context.evaluated_depsgraph_get(), ps)
         ileri = cam.rotation_euler.to_matrix() @ Vector((0, 0, -1))
         cam.location = yer - ileri * 0.06 * (Vector(target) - yer).length
-    sc.render.filepath = os.path.join(OUT, fname); bpy.ops.render.render(write_still=True)
+    dolgulu_render(os.path.join(OUT, fname))
 
 cz = (DISP @ cg).z
 shot("render_stand_34.png", (-260, -300, cz + 150), (0, 0, cz - 15), lens=50)
