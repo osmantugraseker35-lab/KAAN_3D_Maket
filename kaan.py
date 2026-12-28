@@ -862,7 +862,8 @@ base = box("kaide", -BASE_X / 2, BASE_X / 2, -BASE_Y / 2, BASE_Y / 2, 0.0, BASE_
 t_f = lambda z: (z - B_W.z) / D_W.z
 F_BASE = B_W + D_W * t_f(BASE_T)                                 # eksenin kaide ustunu deldigi nokta
 post_top = B_W - D_W * 2.5
-parts_st = [cyl("direk_etek", B_W + D_W * t_f(BASE_T - 0.5), B_W + D_W * t_f(BASE_T + 4.5), POST_R + 3.0, 48, M_STAND, r1=POST_R),
+# etegin egik alt kapagi kaidenin icinde kalir (yaricap ayni koniklikle uzatildi)
+parts_st = [cyl("direk_etek", B_W + D_W * t_f(BASE_T - 3.5), B_W + D_W * t_f(BASE_T + 4.5), POST_R + 4.8, 48, M_STAND, r1=POST_R),
             cyl("direk", B_W + D_W * t_f(BASE_T - 0.5), post_top, POST_R, 48, M_STAND),
             hexp("pim6", post_top - D_W * 0.5, B_W + D_W * PEG_L, PEG_F, M_STAND, ref=REF_W)]
 
@@ -1142,6 +1143,7 @@ for scr in bpy.data.screens:
 for q in bpy.context.view_layer.objects: q.select_set(q.type == 'MESH' and q.visible_get())
 bpy.ops.wm.obj_export(filepath=os.path.join(RENK_DIR, "00_kaan_tamami.obj"), export_selected_objects=True, export_materials=True, apply_modifiers=True)
 bpy.ops.export_scene.gltf(filepath=os.path.join(GLB_DIR, "00_kaan_tamami.glb"), export_format='GLB', use_selection=True)
+sc.render.filepath = "//render.png"
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "kaan.blend"))
 if os.path.exists(os.path.join(OUT, "kaan.blend1")): os.remove(os.path.join(OUT, "kaan.blend1"))
 print("SONUC:", "TUM KONTROLLER GECTI" if not FAIL else "HATALAR: " + " | ".join(FAIL))
