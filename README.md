@@ -1,5 +1,7 @@
 # TUSAŞ KAAN – 1/72 3D baskı sergi maketi
 
+![KAAN maketi standında](render_stand_34.png)
+
 > **Baskı öncesi** · [Güncel parça ayarları ve 3MF dosyaları](BASKI.md). Aşağıdaki yön, destek veya kenarlık önerileri farklıysa güncel tabloyu kullanın.
 
 > **Uyarı:** Bu, hayran yapımı bir maket. TUSAŞ, SSB veya TSK ile hiçbir bağlantısı yok. Ölçüler ve şekil kamuya açık kaynaklardan (resmi broşür değerleri, basında çıkan ikinci prototip (P1) fotoğrafları) tahminle çıkarıldı. Teknik referans olarak kullanılmamalı.
