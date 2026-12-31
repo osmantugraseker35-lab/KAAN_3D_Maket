@@ -82,7 +82,7 @@ The fuselage is split into four parts. The split plane is level with the undersi
 
 - Layer 0.12–0.16 mm. Wing and tail edges are 0.6 mm thick, so thinner layers give better results.
 - Walls 3 lines, infill 15–20%. 25% is enough for the stand.
-- **No supports needed.** All parts have their flat face on the bed.
+- **Supports are on only for `02_govde_ust_arka`** ([BASKI.md](BASKI.md)); the other parts need none. All parts have their flat face on the bed.
 - Panel lines are 0.6 mm wide and 0.4 mm deep and come out with a 0.4 mm nozzle. Finer detail was deliberately left out.
 - Get good first-layer adhesion, because the wings and tails are thin and wide.
 
@@ -226,7 +226,7 @@ Gövde dört parçaya bölündü. Ayırma düzlemi kanadın alt yüzüyle aynı 
 
 - Katman 0,12–0,16 mm. Kanat ve kuyruk kenarları 0,6 mm kalınlıkta olduğu için ince katman daha iyi sonuç verir.
 - Duvar 3 çizgi, dolgu %15–20. Stand için %25 yeterli.
-- **Destek gerekmez.** Bütün parçalar düz yüzüyle tablada.
+- **Destek yalnız `02_govde_ust_arka` için açık** ([BASKI.md](BASKI.md)), diğer parçalarda gerekmez. Bütün parçalar düz yüzüyle tablada.
 - Panel çizgileri 0,6 mm genişlik ve 0,4 mm derinlikte, 0,4 mm uçla çıkar. Daha ince detay bilerek konmadı.
 - İlk katman iyi yapışsın, çünkü kanat ve kuyruklar ince ve geniş.
 
